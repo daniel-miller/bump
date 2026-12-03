@@ -60,20 +60,23 @@ VALUES ( 1, 'a', 'Alpha'),
 -- versions under these handles; an unknown handle is refused rather than
 -- registered, so a new app is added here or through POST /api/apps first.
 -- app_aliases carries former handles that reporting repos still send, until
--- those repos switch: bridge's build reports as bridgemarket, and openscorm's
--- as slate.
--- Versions are pinned to what live reported as of 2026-10-22, so a fresh
--- database starts at the real numbers instead of 0.0.1.
+-- those repos switch: bridge's build reports as bridgemarket, openscorm's as
+-- slate, and CMDS v5 releases built before the Hub rename as vesper (075).
+-- Versions are pinned to what live reported as of 2026-10-22 (verify and sso
+-- as of 2026-12-03), so a fresh database starts at the real numbers instead
+-- of 0.0.1.
 INSERT INTO app (app_handle, app_name, app_description, owner_key, app_aliases, version_major, version_minor, version_patch)
 SELECT v.app_handle, v.app_name, v.app_description, o.owner_key, v.app_aliases, v.major, v.minor, v.patch
   FROM (VALUES
-               ('vesper',        'CMDS v5',        'CMDS v5',                                                  'cmds',      ARRAY []::text[],              5, 0, 91),
+               ('hub',           'CMDS v5',        'CMDS v5',                                                  'cmds',      ARRAY ['vesper']::text[],       5, 0, 91),
                ('quad',          'CMDS v4',        NULL,                                                       'cmds',      ARRAY []::text[],              0, 0, 1),
                ('ghost',         'Ghost',          NULL,                                                       'cmds',      ARRAY []::text[],              0, 0, 1),
+               ('verify',        'Verify',         NULL,                                                       'cmds',      ARRAY []::text[],              1, 0, 1),
 
                ('bump',          'Bump',           'Status, versions, and problem reports (this application)', 'djm',       ARRAY []::text[],              0, 3, 67),
                ('portfolio',     'Portfolio',      NULL,                                                       'djm',       ARRAY []::text[],              0, 0, 1),
                ('pourdecisions', 'Pour Decisions', NULL,                                                       'djm',       ARRAY []::text[],              0, 0, 8),
+               ('sso',           'SSO',            NULL,                                                       'djm',       ARRAY []::text[],              0, 2, 1),
 
                ('bridge',        'Bridge',         'BridgeMarket web application for Northern Mat and Bridge', 'nmb',       ARRAY ['bridgemarket']::text[], 6, 1, 21),
 
@@ -88,15 +91,16 @@ SELECT v.app_handle, v.app_name, v.app_description, o.owner_key, v.app_aliases, 
 -- Monitoring roster: the live services bump probes. Every service belongs to
 -- an app; a site with nothing to report belongs to the app that serves it
 -- (ghost for the Ghost marketing sites). A handle is the deployed package's
--- name, lowercased with dots as hyphens (Vesper.Api is vesper-api); a site
--- with no package keeps <site>-www (071).
+-- name, lowercased with dots as hyphens (Hub.Api is hub-api); a site with no
+-- package keeps <site>-www (071).
 INSERT INTO service (service_handle, service_name, service_url, owner_key, environment_key, app_key)
 SELECT s.service_handle, s.service_name, s.service_url, o.owner_key, e.environment_key, a.app_key
   FROM (VALUES
-               ('vesper-api',         'CMDS v5 API',                       'https://live-api.cmds.app/diagnostic/health', 'cmds',      'live', 'vesper'),
-               ('vesper-web',         'CMDS v5 web app',                   'https://live.cmds.app',                       'cmds',      'live', 'vesper'),
-               ('vesper-saml',        'CMDS v5 SSO',                       'https://hub.cmds.app/diagnostic/health',      'cmds',      'live', 'vesper'),
-               ('vesper-verify',      'CMDS v5 certificate verification',  'https://cmds.app/healthz',                    'cmds',      'live', 'vesper'),
+               ('hub-api',            'CMDS v5 API',                       'https://live-api.cmds.app/diagnostic/health', 'cmds',      'live', 'hub'),
+               ('hub-web',            'CMDS v5 web app',                   'https://live.cmds.app',                       'cmds',      'live', 'hub'),
+               ('docs-www',           'CMDS documentation',                'https://docs.cmds.app/',                      'cmds',      'live', 'hub'),
+               ('sso-api',            'CMDS v5 SSO',                       'https://hub.cmds.app/diagnostic/health',      'cmds',      'live', 'sso'),
+               ('verify',             'CMDS v5 certificate verification',  'https://cmds.app/healthz',                    'cmds',      'live', 'verify'),
                ('shift-ui',           'CMDS v4 web app',                   'https://keyera.cmds.app',                     'cmds',      'live', 'quad'),
                ('keyeracmds-www',     'Keyera CMDS website',               'https://www.keyeracmds.com',                  'cmds',      'live', 'ghost'),
                ('myorientations-www', 'My Orientations website',           'https://www.myorientations.com',              'cmds',      'live', 'ghost'),

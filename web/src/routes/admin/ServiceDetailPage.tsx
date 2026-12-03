@@ -330,7 +330,7 @@ export function ServiceDetailPage() {
                 />
                 <p className="text-muted-foreground text-xs">
                   The deployed package name, lowercase with hyphens; outside live, add the
-                  environment (vesper-api-test)
+                  environment (hub-api-test)
                 </p>
               </div>
               <div className="space-y-1.5">

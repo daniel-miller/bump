@@ -146,14 +146,14 @@ export function ServicesListPage() {
                 <Label htmlFor="handle">Handle</Label>
                 <Input
                   id="handle"
-                  placeholder="vesper-api"
+                  placeholder="hub-api"
                   className="font-mono"
                   value={handle}
                   onChange={(e) => setHandle(e.target.value)}
                 />
                 <p className="text-muted-foreground text-xs">
                   The deployed package name, lowercase with hyphens; outside live, add the
-                  environment (vesper-api-test)
+                  environment (hub-api-test)
                 </p>
               </div>
               <div className="space-y-1.5">

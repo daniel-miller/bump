@@ -5,9 +5,9 @@ describe("problemMessage", () => {
   it("prefers the problem detail over the status text", () => {
     const err = new ApiError(409, "Conflict", {
       title: "Handle already exists",
-      detail: "Another service already has the handle 'vesper-api'.",
+      detail: "Another service already has the handle 'hub-api'.",
     });
-    expect(problemMessage(err)).toBe("Another service already has the handle 'vesper-api'.");
+    expect(problemMessage(err)).toBe("Another service already has the handle 'hub-api'.");
   });
 
   it("falls back to the problem title", () => {

@@ -3,14 +3,14 @@
 A status-page and observability platform built around a versioned-app registry. Bump tracks app versions, ingests RFC 7807 problem reports from client applications, probes services for uptime and latency, and publishes per-owner public status pages with outages, announcements, and email subscribers. Owners, environments, and servers mirror the infrastructure rosters in `daniel-miller/infra/README.md`.
 
 - **App version management.** Register an app, read its current version, and atomically bump major, minor, or patch.
-- **Problem reporting.** Ingest RFC 7807 problem reports from clients, store them, and email periodic digests.
-- **Uptime monitoring.** Probe HTTP services on a fixed interval, record per-bar uptime and latency, and roll up daily summaries. Three failed probes in a row (`Bump:Services:FailureThreshold`) open an outage and email the alert contact and the board's subscribers; the same number of answered probes resolves an outage the prober opened and emails them that the service is back.
+- **Problem reporting.** Ingest RFC 7807 problem reports from clients, store them, and push each new problem to the alert contact through Pushover.
+- **Uptime monitoring.** Probe HTTP services on a fixed interval, record per-bar uptime and latency, and roll up daily summaries. Three failed probes in a row (`Bump:Services:FailureThreshold`) open an outage, push an alert to the alert contact through Pushover, and email the board's subscribers; the same number of answered probes resolves an outage the prober opened and tells them both that the service is back. Alerts go by push rather than email so that a broken mail service cannot silence the monitor that would report it.
 - **Outages and announcements.** Publish outage timelines and scheduled announcements, scoped globally or per owner.
 - **Public status pages.** Compose per-owner or global status, served by a bundled React SPA.
 - **Subscribers.** Confirmed-opt-in email subscribers per owner, with per-board caps and one-click unsubscribe.
 - **Accounts.** Cookie-session login with CSRF, password reset, email change, and TOTP MFA + recovery codes.
 
-Built on .NET 10 (ASP.NET Core MVC), Dapper, Npgsql, Newtonsoft.Json, Serilog, and Mailgun. Frontend is React + Vite + Tailwind, bundled into the API's `wwwroot` at publish time.
+Built on .NET 10 (ASP.NET Core MVC), Dapper, Npgsql, Newtonsoft.Json, Serilog, Mailgun, and Pushover. Frontend is React + Vite + Tailwind, bundled into the API's `wwwroot` at publish time.
 
 ## Projects
 
@@ -27,7 +27,8 @@ Built on .NET 10 (ASP.NET Core MVC), Dapper, Npgsql, Newtonsoft.Json, Serilog, a
 - PostgreSQL 13 or later.
 - Node.js 24+ and npm (pinned via `.nvmrc`).
 - PowerShell 7+ (for the release build script).
-- A Mailgun account (optional; required for password resets, subscriber confirmations, and alert digests). Both hosts start without it and log a warning at boot; nothing is delivered until it is set.
+- A Mailgun account (optional; required for password resets, subscriber confirmations, and subscribers' outage and announcement emails). Both hosts start without it and log a warning at boot; nothing is delivered until it is set.
+- A Pushover application token and user key (optional; required for outage alerts and problem digests to the alert contact). The worker starts without them and logs a warning at boot, and refuses to start with only one of the two.
 
 ## Getting started
 
@@ -304,7 +305,8 @@ Worker only:
 | `Bump:Worker:LogPath`              | Serilog file directory. Defaults to `tmp/logs/worker` when empty.      |
 | `Bump:Worker:Hosting:Urls`         | Health-endpoint listen address. Refuses to start when empty.           |
 | `Bump:Worker:Alerts:PollSeconds`   | Poll cadence; health turns unhealthy after 3× this without a tick.     |
-| `Bump:Worker:Alerts:Contact`       | Recipient of alert-digest emails.                                      |
+| `Bump:Worker:Alerts:Pushover:AppToken` | Token of the application registered for Bump at pushover.net. Secret. |
+| `Bump:Worker:Alerts:Pushover:UserKey`  | Pushover user or delivery-group key that receives outage alerts and problem digests. Secret. |
 | `Bump:Worker:Announcements:TickSeconds` | Announcement scheduler tick interval.                             |
 
 ## Building release packages

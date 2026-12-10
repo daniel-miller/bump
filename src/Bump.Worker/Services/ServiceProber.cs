@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Bump.Api;
 using Bump.Api.Mail;
 using Bump.Api.Mail.MailTemplates;
+using Bump.Api.Push;
 using Bump.Api.Services;
 using Newtonsoft.Json;
 
@@ -21,6 +22,7 @@ public sealed class ServiceProber : BackgroundService
     private readonly OwnerRepository _owners;
     private readonly SubscriberRepository _subscribers;
     private readonly IMailgunClient _mail;
+    private readonly IPushClient _push;
     private readonly IHttpClientFactory _httpFactory;
     private readonly WorkerStatus _status;
     private readonly TimeSpan _interval;
@@ -29,19 +31,18 @@ public sealed class ServiceProber : BackgroundService
     private readonly int _failureThreshold;
     private readonly int _historyBars;
     private readonly string _publicBaseUrl;
-    private readonly string? _alertRecipient;
     private readonly IReadOnlyList<MaintenanceWindow> _maintenanceWindows;
 
     public ServiceProber(
         ILogger<ServiceProber> logger,
         IConfiguration config,
         ServicesSettings settings,
-        AlertsSettings alerts,
         ServiceRepository services,
         OutageRepository outages,
         OwnerRepository owners,
         SubscriberRepository subscribers,
         IMailgunClient mail,
+        IPushClient push,
         IHttpClientFactory httpFactory,
         WorkerStatus status)
     {
@@ -51,6 +52,7 @@ public sealed class ServiceProber : BackgroundService
         _owners = owners;
         _subscribers = subscribers;
         _mail = mail;
+        _push = push;
         _httpFactory = httpFactory;
         _status = status;
         _interval = settings.Interval;
@@ -59,7 +61,6 @@ public sealed class ServiceProber : BackgroundService
         _failureThreshold = settings.FailureThreshold;
         _historyBars = settings.HistoryBars;
         _publicBaseUrl = (config["Bump:Web:BaseUrl"] ?? "").TrimEnd('/');
-        _alertRecipient = alerts.Contact;
         _maintenanceWindows = settings.MaintenanceWindows;
     }
 
@@ -207,10 +208,7 @@ public sealed class ServiceProber : BackgroundService
             var outage = await _outages.CreateAsync(service.ServiceId, title, region: null, rootCause: null, autoCreated: true, createdBy: null, ct);
             await _outages.AppendUpdateAsync(outage.OutageId, OutageStatuses.Investigating, detail, published: true, createdBy: null, ct);
 
-            if (!string.IsNullOrWhiteSpace(_alertRecipient))
-            {
-                await _mail.SendAsync(OutageAlert.Build(_alertRecipient, service.ServiceName, title, outage.StartedAt.ToString("u"), detail), ct);
-            }
+            await _push.SendAsync(OutageAlert.Build(service.ServiceName, title, outage.StartedAt.ToString("u"), detail), ct);
 
             await NotifySubscribersAsync(service.ServiceId, (email, board, unsubUrl) =>
                 OutageOpened.Build(email, board, title, OutageStatuses.Investigating, outage.StartedAt.ToString("u"), unsubUrl), ct);
@@ -237,10 +235,7 @@ public sealed class ServiceProber : BackgroundService
         _logger.LogInformation("Resolved outage {OutageId} on {Handle} after {DownFor}.",
             outage.OutageId, service.ServiceHandle, downFor);
 
-        if (!string.IsNullOrWhiteSpace(_alertRecipient))
-        {
-            await _mail.SendAsync(OutageRecovered.Build(_alertRecipient, service.ServiceName, outage.OutageTitle, startedAt, resolved, downFor, detail), ct);
-        }
+        await _push.SendAsync(OutageRecovered.Build(service.ServiceName, outage.OutageTitle, startedAt, resolved, downFor, detail), ct);
 
         await NotifySubscribersAsync(service.ServiceId, (email, board, unsubUrl) =>
             OutageResolved.Build(email, board, outage.OutageTitle, startedAt, resolved, downFor, unsubUrl), ct);

@@ -24,7 +24,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
 import { api, apiBase } from "@/lib/api";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, NavLink, Navigate, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Navigate, Outlet, useNavigate } from "react-router";
 
 const navItems = [
   { to: "/dashboard", label: "Dashboard", icon: "fa-gauge" },

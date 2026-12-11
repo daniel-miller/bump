@@ -1,4 +1,4 @@
-import { useParams } from "react-router-dom";
+import { useParams } from "react-router";
 import { useStatus } from "@/hooks/useStatus";
 import { ApiError } from "@/lib/api";
 import { formatAbsolute } from "@/lib/dates";

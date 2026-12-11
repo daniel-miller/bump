@@ -104,7 +104,7 @@ export function ServiceDetailPage() {
   const nav = useNavigate();
   const { data: m } = useQuery<ServiceDetail>({
     queryKey: ["services", handle],
-    queryFn: () => api<ServiceDetail>(`/api/admin/services/${handle}`),
+    queryFn: () => api<ServiceDetail>(`/admin/services/${handle}`),
     refetchInterval: 10_000,
   });
 
@@ -116,17 +116,17 @@ export function ServiceDetailPage() {
   }, []);
   const { data: ts } = useQuery<LatencyResponse>({
     queryKey: ["services", handle, "latency", "7d"],
-    queryFn: () => api<LatencyResponse>(`/api/admin/services/${handle}/latency?range=7d`),
+    queryFn: () => api<LatencyResponse>(`/admin/services/${handle}/latency?range=7d`),
     enabled: !!handle,
   });
   const { data: ts24 } = useQuery<UptimeResponse>({
     queryKey: ["services", handle, "uptime", "24h"],
-    queryFn: () => api<UptimeResponse>(`/api/admin/services/${handle}/uptime?range=24h`),
+    queryFn: () => api<UptimeResponse>(`/admin/services/${handle}/uptime?range=24h`),
     enabled: !!handle,
   });
 
   const remove = useMutation({
-    mutationFn: () => api(`/api/admin/services/${handle}`, { method: "DELETE" }),
+    mutationFn: () => api(`/admin/services/${handle}`, { method: "DELETE" }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["services"] });
       nav("/services");
@@ -134,7 +134,7 @@ export function ServiceDetailPage() {
   });
 
   const pause = useMutation({
-    mutationFn: () => api(`/api/admin/services/${handle}/pause`, { method: "POST" }),
+    mutationFn: () => api(`/admin/services/${handle}/pause`, { method: "POST" }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["services", handle] });
       await qc.invalidateQueries({ queryKey: ["services"] });
@@ -142,7 +142,7 @@ export function ServiceDetailPage() {
   });
 
   const resume = useMutation({
-    mutationFn: () => api(`/api/admin/services/${handle}/resume`, { method: "POST" }),
+    mutationFn: () => api(`/admin/services/${handle}/resume`, { method: "POST" }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["services", handle] });
       await qc.invalidateQueries({ queryKey: ["services"] });
@@ -166,23 +166,23 @@ export function ServiceDetailPage() {
   // alias or a typo can never be written. Aliases are for reading.
   const { data: owners = [] } = useQuery<OwnerOption[]>({
     queryKey: ["owners"],
-    queryFn: () => api<OwnerOption[]>("/api/admin/owners"),
+    queryFn: () => api<OwnerOption[]>("/admin/owners"),
     enabled: editing,
   });
   const { data: environments = [] } = useQuery<EnvironmentOption[]>({
     queryKey: ["admin", "environments"],
-    queryFn: () => api<EnvironmentOption[]>("/api/admin/environments"),
+    queryFn: () => api<EnvironmentOption[]>("/admin/environments"),
     enabled: editing,
   });
   const { data: apps = [] } = useQuery<AppOption[]>({
     queryKey: ["admin", "apps"],
-    queryFn: () => api<AppOption[]>("/api/admin/apps"),
+    queryFn: () => api<AppOption[]>("/admin/apps"),
     enabled: editing,
   });
 
   const save = useMutation({
     mutationFn: () =>
-      api(`/api/admin/services/${handle}`, {
+      api(`/admin/services/${handle}`, {
         method: "PATCH",
         body: JSON.stringify({
           handle: edit.handle.trim(),

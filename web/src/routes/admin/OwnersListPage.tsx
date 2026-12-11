@@ -25,14 +25,14 @@ export function OwnersListPage() {
     isError,
   } = useQuery<OwnerRow[]>({
     queryKey: ["owners"],
-    queryFn: () => api<OwnerRow[]>("/api/admin/owners"),
+    queryFn: () => api<OwnerRow[]>("/admin/owners"),
   });
   const [showNew, setShowNew] = useState(false);
   const [handle, setHandle] = useState("");
   const [name, setName] = useState("");
   const create = useMutation({
     mutationFn: () =>
-      api("/api/admin/owners", { method: "POST", body: JSON.stringify({ handle, name }) }),
+      api("/admin/owners", { method: "POST", body: JSON.stringify({ handle, name }) }),
     onSuccess: async () => {
       setShowNew(false);
       setHandle("");

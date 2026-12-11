@@ -113,11 +113,11 @@ function Stat({ label, value }: { label: string; value: number | string }) {
 export function AboutPage() {
   const { data, isLoading, isError } = useQuery<AboutResponse>({
     queryKey: ["admin", "about"],
-    queryFn: () => api<AboutResponse>("/api/admin/about"),
+    queryFn: () => api<AboutResponse>("/admin/about"),
   });
   const { data: ver } = useQuery<VersionResponse>({
     queryKey: ["version"],
-    queryFn: () => api<VersionResponse>("/api/version"),
+    queryFn: () => api<VersionResponse>("/version"),
   });
 
   if (isLoading) return <div className="text-muted-foreground p-8">Loading...</div>;

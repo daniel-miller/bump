@@ -45,14 +45,14 @@ export function OutageDetailPage() {
   const nav = useNavigate();
   const { data } = useQuery<OutageDetail>({
     queryKey: ["outages", id],
-    queryFn: () => api<OutageDetail>(`/api/admin/outages/${id}`),
+    queryFn: () => api<OutageDetail>(`/admin/outages/${id}`),
   });
   const [status, setStatus] = useState("investigating");
   const [message, setMessage] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const append = useMutation({
     mutationFn: () =>
-      api(`/api/admin/outages/${id}/updates`, {
+      api(`/admin/outages/${id}/updates`, {
         method: "POST",
         body: JSON.stringify({ status, message, published: true }),
       }),
@@ -62,7 +62,7 @@ export function OutageDetailPage() {
     },
   });
   const remove = useMutation({
-    mutationFn: () => api(`/api/admin/outages/${id}`, { method: "DELETE" }),
+    mutationFn: () => api(`/admin/outages/${id}`, { method: "DELETE" }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["outages"] });
       await qc.invalidateQueries({ queryKey: ["outages", "all"] });

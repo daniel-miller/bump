@@ -49,11 +49,11 @@ export function AnnouncementsPage() {
   const qc = useQueryClient();
   const { data = [], isLoading } = useQuery<Row[]>({
     queryKey: ["announcements"],
-    queryFn: () => api<Row[]>("/api/admin/announcements"),
+    queryFn: () => api<Row[]>("/admin/announcements"),
   });
   const { data: serverTime } = useQuery<ServerTime>({
     queryKey: ["server-time"],
-    queryFn: () => api<ServerTime>("/api/admin/server-time"),
+    queryFn: () => api<ServerTime>("/admin/server-time"),
     staleTime: Infinity,
   });
   const [title, setTitle] = useState("");
@@ -66,7 +66,7 @@ export function AnnouncementsPage() {
 
   const create = useMutation({
     mutationFn: () =>
-      api("/api/admin/announcements", {
+      api("/admin/announcements", {
         method: "POST",
         body: JSON.stringify({
           title,
@@ -90,7 +90,7 @@ export function AnnouncementsPage() {
   });
 
   const remove = useMutation({
-    mutationFn: (id: number) => api(`/api/admin/announcements/${id}`, { method: "DELETE" }),
+    mutationFn: (id: number) => api(`/admin/announcements/${id}`, { method: "DELETE" }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["announcements"] });
     },

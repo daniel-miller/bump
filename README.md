@@ -6,11 +6,11 @@ A status-page and observability platform built around a versioned-app registry. 
 - **Problem reporting.** Ingest RFC 7807 problem reports from clients, store them, and push each new problem to the alert contact through Pushover.
 - **Uptime monitoring.** Probe HTTP services on a fixed interval, record per-bar uptime and latency, and roll up daily summaries. Three failed probes in a row (`Bump:Services:FailureThreshold`) open an outage, push an alert to the alert contact through Pushover, and email the board's subscribers; the same number of answered probes resolves an outage the prober opened and tells them both that the service is back. Alerts go by push rather than email so that a broken mail service cannot silence the monitor that would report it.
 - **Outages and announcements.** Publish outage timelines and scheduled announcements, scoped globally or per owner.
-- **Public status pages.** Compose per-owner or global status, served by a bundled React SPA.
+- **Public status pages.** Compose per-owner or global status, served by a React SPA.
 - **Subscribers.** Confirmed-opt-in email subscribers per owner, with per-board caps and one-click unsubscribe. An outage or announcement reaches a board's subscribers as one Clip dispatch, each with their own unsubscribe link.
 - **Accounts.** Cookie-session login with CSRF, password reset, email change, and TOTP MFA + recovery codes.
 
-Built on .NET 10 (ASP.NET Core MVC), Dapper, Npgsql, Newtonsoft.Json, Serilog, Clip, and Pushover. Frontend is React + Vite + Tailwind, bundled into the API's `wwwroot` at publish time.
+Built on .NET 10 (ASP.NET Core MVC), Dapper, Npgsql, Newtonsoft.Json, Serilog, Clip, and Pushover. Frontend is React + Vite + Tailwind, shipped as its own `Bump.Web` package: the SPA is the site root and the API is mounted under it at `/api`.
 
 ## Projects
 
@@ -19,7 +19,7 @@ Built on .NET 10 (ASP.NET Core MVC), Dapper, Npgsql, Newtonsoft.Json, Serilog, C
 | `Bump.Api`    | Web API and host for the SPA. Runs DB migrations on boot and exposes all `/api/**` endpoints.     |
 | `Bump.Sdk`    | Client library for reporting unhandled exceptions from .NET applications to `/api/problems`.      |
 | `Bump.Worker` | Background service: monitor probing, alert digests, announcement scheduling, idempotency sweep.   |
-| `web/`        | React + Vite + Tailwind SPA. Built into `web/dist` and staged into `src/Bump.Api/wwwroot`.        |
+| `web/`        | React + Vite + Tailwind SPA. Built into `web/dist` and packaged as `Bump.Web`.        |
 
 ## Requirements
 
@@ -88,7 +88,7 @@ Both bearer keys ship empty in `config/appsettings.json` and the API refuses to 
 
 - **Session cookie** — `/api/auth/**`, `/api/accounts/**`, and admin surfaces under `/api/admin/**` (`/api/admin/owners`, `/api/admin/services`, `/api/admin/outages`, `/api/admin/announcements`, `/api/admin/apps`). Established via `POST /api/auth/login`. State-changing requests must include `X-Bump-Csrf` matching the `bump_csrf` cookie. JWT signing key in `Bump:Api:Security:Jwt:Key`; cookie domain/SameSite/Secure in `Bump:Api:Security:Cookie`.
 
-Public surfaces (`/api/health`, `/api/status/**`, `/api/subscribers/confirm`, `/api/subscribers/unsubscribe`, `/swagger`) require no auth.
+Public surfaces (`/api/health`, `/api/status/**`, `/api/subscribers/confirm`, `/api/subscribers/unsubscribe`, `/api/swagger`) require no auth.
 
 ### 3. Seed an admin account
 
@@ -115,11 +115,11 @@ In another terminal, run the SPA in dev mode:
 cd web && npm install && npm run dev
 ```
 
-The Vite dev server serves at `http://localhost:5173`; the API allows it via `Bump:Api:AllowedOrigins`. Swagger UI is at `/swagger` — click **Authorize** and paste a bearer key (no `Bearer ` prefix) to exercise the bearer-protected endpoints.
+The Vite dev server serves at `http://localhost:5173`; the API allows it via `Bump:Api:AllowedOrigins`. Swagger UI is at `/api/swagger` — click **Authorize** and paste a bearer key (no `Bearer ` prefix) to exercise the bearer-protected endpoints.
 
 ## API
 
-All routes are prefixed with `/api`. Full request/response shapes are in Swagger (`/swagger`).
+Every route below is shown at `/api`, where the deployment mounts the API. The route templates carry no prefix of their own: IIS supplies `/api` as the PathBase of a child application, and a development-only `UsePathBase` does the same job on Kestrel. Full request/response shapes are in Swagger (`/api/swagger`).
 
 ### Apps — `/api/apps` (Apps bearer)
 
@@ -249,15 +249,20 @@ Bump follows [Semantic Versioning 2.0.0](https://semver.org/). The `version/bump
 
 ## Hosting
 
-Bump expects to own a hostname and serve from the root, e.g. `https://bump.example.com/api/...`. Running behind a reverse proxy is fine, as long as it forwards to the root.
+Bump expects to own a hostname, e.g. `https://bump.example.com`. It deploys as two packages on that hostname:
 
-Sub-path hosting - mounting Bump at `https://example.com/bump/...` - is not supported, and there is no setting for it. Two reasons, in order of importance.
+- **`Bump.Web`.** The SPA, a static site at the root. Its `web.config` (`web/public/web.config`) holds the client-route fallback, the `/tenants` and `/bot` redirects, and the cache policy for a Vite build.
+- **`Bump.Api`.** An IIS child application at `/api`. Its route templates carry no prefix: IIS strips `/api` as the PathBase, so the API does not know where it is mounted and a release that only changes the SPA does not redeploy it.
 
-**It puts Bump on a shared origin.** Anything else served from the same hostname is same-origin with Bump, and path does not divide that boundary. An XSS in a neighboring app can read Bump's DOM and its CSRF cookie, which is deliberately not `HttpOnly` so the SPA can read it. A subdomain per app keeps each one in its own origin.
+An unknown path, or a board for a handle no owner holds, gets the SPA shell with a 200 and the SPA's own not-found page. A static site cannot ask the database whether a handle exists.
 
-**Two assumptions are baked into the build.** `web/vite.config.ts` sets no `base`, so the bundled SPA fetches `/assets/*` from the root, and the session and CSRF cookies hardcode `Path = "/"`. Prefix-aware routing alone would fix neither, so a partial fix would produce a blank status page and cookies visible to every other app on the hostname.
+Sub-path hosting - mounting all of Bump at `https://example.com/bump/...` - is not supported, and there is no setting for it. Two reasons, in order of importance.
 
-If sub-path hosting ever becomes a requirement, it is deliberate work - a Vite `base`, cookie paths derived from the mount point, and prefix-aware routing - not a configuration value.
+**It puts Bump on a shared origin.** Anything else served from the same hostname is same-origin with Bump, and path does not divide that boundary. An XSS in a neighbouring app can read Bump's DOM and its CSRF cookie, which is deliberately not `HttpOnly` so the SPA can read it. A subdomain per app keeps each one in its own origin.
+
+**Two assumptions are baked into the build.** `web/vite.config.ts` sets no `base`, so the SPA fetches `/assets/*` from the root, and the session and CSRF cookies hardcode `Path = "/"`.
+
+If sub-path hosting ever becomes a requirement, it is deliberate work - a Vite `base` and cookie paths derived from the mount point - not a configuration value.
 
 ## Configuration reference
 
@@ -318,8 +323,8 @@ pwsh build/build.ps1 -Version 1.2.3
 This:
 
 1. Builds the SPA with `npm ci && npm run build`.
-2. Stages `web/dist` into `src/Bump.Api/wwwroot`.
-3. Publishes `Bump.Api`, `Bump.Sdk`, and `Bump.Worker` in Release mode.
+2. Zips `web/dist` as `dist/Bump.Web.<version>.zip`.
+3. Publishes `Bump.Api` and `Bump.Worker` in Release mode.
 4. Produces one `dist/<project>.<version>.zip` per project.
 
 ## Repository layout

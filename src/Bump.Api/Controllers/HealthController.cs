@@ -4,7 +4,7 @@ using Npgsql;
 namespace Bump.Api.Controllers;
 
 [ApiController]
-[Route("api/health")]
+[Route("health")]
 [Tags("Health")]
 public sealed class HealthController : ControllerBase
 {

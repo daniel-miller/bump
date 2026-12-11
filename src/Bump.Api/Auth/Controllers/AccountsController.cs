@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Bump.Api.Auth.Controllers;
 
 [ApiController]
-[Route("api/accounts")]
+[Route("accounts")]
 [Tags("Accounts")]
 [Authorize(AuthenticationSchemes = SessionAuthHandler.SchemeName)]
 public sealed class AccountsController : ControllerBase

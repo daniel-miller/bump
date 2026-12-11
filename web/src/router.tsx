@@ -60,7 +60,7 @@ export const router = createBrowserRouter([
       { path: "/about", element: <AboutPage /> },
     ],
   },
-  // Catch-all. The server already answered this path with a 404 status;
-  // SpaFallback.Routes mirrors every path above except this one.
+  // Catch-all. Bump.Web's web.config answers every path that is not a file
+  // with this shell and a 200, so an unknown path reaches this route.
   { path: "*", element: <NotFoundPage /> },
 ]);

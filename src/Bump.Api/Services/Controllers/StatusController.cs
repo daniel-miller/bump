@@ -4,7 +4,7 @@ using Newtonsoft.Json.Linq;
 namespace Bump.Api.Services.Controllers;
 
 [ApiController]
-[Route("api/status")]
+[Route("status")]
 [Tags("Status")]
 [AllowAnonymousFlag]
 public sealed class StatusController : ControllerBase

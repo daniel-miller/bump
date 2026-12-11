@@ -7,7 +7,7 @@ export function useAuth() {
     queryKey: ["auth", "me"],
     queryFn: async () => {
       try {
-        return await api<MeResponse>("/api/accounts/me");
+        return await api<MeResponse>("/accounts/me");
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) return null;
         throw err;

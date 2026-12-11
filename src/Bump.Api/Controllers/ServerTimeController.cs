@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Bump.Api.Controllers;
 
 [ApiController]
-[Route("api/admin/server-time")]
+[Route("admin/server-time")]
 [Tags("Server time")]
 [Authorize(AuthenticationSchemes = SessionAuthHandler.SchemeName, Roles = "admin")]
 public sealed class ServerTimeController : ControllerBase

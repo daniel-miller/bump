@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Bump.Api.Services.Controllers;
 
 [ApiController]
-[Route("api/admin/announcements")]
+[Route("admin/announcements")]
 [Tags("Announcements")]
 [Authorize(AuthenticationSchemes = SessionAuthHandler.SchemeName, Roles = "admin")]
 public sealed class AnnouncementsController : ControllerBase
@@ -60,7 +60,7 @@ public sealed class AnnouncementsController : ControllerBase
             return JsonResults.UnprocessableEntity("Invalid auto-hide time", "The auto-hide time must be after the publish time.").AsAction();
 
         var a = await _ann.CreateAsync(req.OwnerId, req.Title, req.Type, req.Content, publish, autoHideAt, req.NotifySubscribers, CurrentUserId(), ct);
-        return Created($"/api/admin/announcements/{a.AnnouncementId}", View(a));
+        return Created($"{Request.PathBase}/admin/announcements/{a.AnnouncementId}", View(a));
     }
 
     // A wall-clock time wins over an instant, and is read in the server's zone.

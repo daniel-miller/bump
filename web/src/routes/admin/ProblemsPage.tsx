@@ -52,7 +52,7 @@ export function ProblemsPage() {
     error,
   } = useQuery<ProblemRow[]>({
     queryKey: ["problems", { includeResolved }],
-    queryFn: () => api<ProblemRow[]>(`/api/problems?includeResolved=${includeResolved}`),
+    queryFn: () => api<ProblemRow[]>(`/problems?includeResolved=${includeResolved}`),
   });
 
   // Only rows currently on screen count as selected. Toggling "show resolved"
@@ -76,7 +76,7 @@ export function ProblemsPage() {
 
   const remove = useMutation({
     mutationFn: (problemKeys: number[]) =>
-      api<{ deleted: number }>("/api/problems/delete", {
+      api<{ deleted: number }>("/problems/delete", {
         method: "POST",
         body: JSON.stringify({ problemKeys }),
       }),

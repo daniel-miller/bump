@@ -22,7 +22,7 @@ export function LoginPage() {
     setError(null);
     setBusy(true);
     try {
-      await api("/api/auth/login", {
+      await api("/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password, totp: totp || undefined }),
       });

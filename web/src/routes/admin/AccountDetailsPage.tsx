@@ -54,7 +54,7 @@ export function AccountDetailsPage() {
 
   const save = useMutation({
     mutationFn: () =>
-      api("/api/accounts/me", { method: "PATCH", body: JSON.stringify({ fullName, timezone }) }),
+      api("/accounts/me", { method: "PATCH", body: JSON.stringify({ fullName, timezone }) }),
     onSuccess: async () => {
       setMsg("Saved.");
       await refetch();
@@ -70,7 +70,7 @@ export function AccountDetailsPage() {
   });
 
   const sendTestEmail = useMutation({
-    mutationFn: () => api("/api/accounts/me/test-email", { method: "POST" }),
+    mutationFn: () => api("/accounts/me/test-email", { method: "POST" }),
     onSuccess: () => setMsg(`Test email sent to ${user?.email}.`),
     onError: (err) => {
       if (err instanceof ApiError) {
@@ -84,7 +84,7 @@ export function AccountDetailsPage() {
 
   const requestEmailChange = useMutation({
     mutationFn: () =>
-      api("/api/accounts/me/email-changes", {
+      api("/accounts/me/email-changes", {
         method: "POST",
         body: JSON.stringify({ password: emailPassword, newEmail }),
       }),

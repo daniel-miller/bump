@@ -18,7 +18,7 @@ interface OutageRow {
 export function OutagesListPage() {
   const { data = [], isLoading } = useQuery<OutageRow[]>({
     queryKey: ["outages", "all"],
-    queryFn: () => api<OutageRow[]>("/api/admin/outages?status=all"),
+    queryFn: () => api<OutageRow[]>("/admin/outages?status=all"),
   });
   return (
     <div className="space-y-4 p-6">

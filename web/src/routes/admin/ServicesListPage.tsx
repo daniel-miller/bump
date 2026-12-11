@@ -54,7 +54,7 @@ export function ServicesListPage() {
     isError,
   } = useQuery<ServiceRow[]>({
     queryKey: ["services"],
-    queryFn: () => api<ServiceRow[]>("/api/admin/services"),
+    queryFn: () => api<ServiceRow[]>("/admin/services"),
   });
 
   const [query, setQuery] = useState("");
@@ -71,24 +71,24 @@ export function ServicesListPage() {
   // alias or a typo can never be written. Aliases are for reading.
   const { data: owners = [] } = useQuery<OwnerOption[]>({
     queryKey: ["owners"],
-    queryFn: () => api<OwnerOption[]>("/api/admin/owners"),
+    queryFn: () => api<OwnerOption[]>("/admin/owners"),
     enabled: showNew,
   });
   const { data: environments = [] } = useQuery<EnvironmentOption[]>({
     queryKey: ["admin", "environments"],
-    queryFn: () => api<EnvironmentOption[]>("/api/admin/environments"),
+    queryFn: () => api<EnvironmentOption[]>("/admin/environments"),
     enabled: showNew,
   });
   // Every service belongs to an app, so the app is chosen up front.
   const { data: apps = [] } = useQuery<AppOption[]>({
     queryKey: ["admin", "apps"],
-    queryFn: () => api<AppOption[]>("/api/admin/apps"),
+    queryFn: () => api<AppOption[]>("/admin/apps"),
     enabled: showNew,
   });
 
   const create = useMutation({
     mutationFn: () =>
-      api("/api/admin/services", {
+      api("/admin/services", {
         method: "POST",
         body: JSON.stringify({ handle, name, url, owner, environment, app }),
       }),

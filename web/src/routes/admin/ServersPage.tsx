@@ -19,7 +19,7 @@ export function ServersPage() {
     isError,
   } = useQuery<ServerRecord[]>({
     queryKey: ["admin", "servers"],
-    queryFn: () => api<ServerRecord[]>("/api/admin/servers"),
+    queryFn: () => api<ServerRecord[]>("/admin/servers"),
   });
 
   return (

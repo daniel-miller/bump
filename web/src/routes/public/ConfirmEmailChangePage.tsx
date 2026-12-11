@@ -21,7 +21,7 @@ export function ConfirmEmailChangePage() {
         return;
       }
       try {
-        await api("/api/accounts/me/email-changes/confirm", {
+        await api("/accounts/me/email-changes/confirm", {
           method: "POST",
           body: JSON.stringify({ token }),
         });

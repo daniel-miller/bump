@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace Bump.Api.Services.Controllers;
 
 [ApiController]
-[Route("api/admin/owners")]
+[Route("admin/owners")]
 [Tags("Owners")]
 [Authorize(AuthenticationSchemes = SessionAuthHandler.SchemeName, Roles = "admin")]
 public sealed class OwnersController : ControllerBase
@@ -57,7 +57,7 @@ public sealed class OwnersController : ControllerBase
         try
         {
             var o = await _owners.CreateAsync(req.Handle, req.Name, ct);
-            return Created($"/api/admin/owners/{o.OwnerHandle}", o);
+            return Created($"{Request.PathBase}/admin/owners/{o.OwnerHandle}", o);
         }
         catch (Npgsql.PostgresException ex) when (ex.SqlState == "23505")
         {
@@ -184,7 +184,7 @@ public sealed class OwnersController : ControllerBase
             return JsonResults.Conflict("Already subscribed", $"{email} is already subscribed to {o.OwnerName}.").AsAction();
 
         await SendAddedNoticeAsync(o, sub, ct);
-        return Created($"/api/admin/owners/{o.OwnerHandle}/subscribers/{sub.SubscriberId}", SubscriberView(sub));
+        return Created($"{Request.PathBase}/admin/owners/{o.OwnerHandle}/subscribers/{sub.SubscriberId}", SubscriberView(sub));
     }
 
     /// <summary>Change a subscriber's address. Admin-only. The new address is subscribed at once and emailed that it was added.</summary>
@@ -248,7 +248,7 @@ public sealed class OwnersController : ControllerBase
     /// <remarks>Public anonymous endpoint. Rate-limited to 3 attempts per 10 minutes per IP. Honors <c>Idempotency-Key</c>.</remarks>
     [AllowAnonymous]
     // Public path; absolute route keeps it outside /api/admin where the rest of this controller lives.
-    [HttpPost("/api/owners/{handle}/subscribers", Name = "subscribe")]
+    [HttpPost("/owners/{handle}/subscribers", Name = "subscribe")]
     [Idempotent]
     [EnableRateLimiting(RateLimiting.SubscribePolicy)]
     [RequestSizeLimit(2 * 1024)]

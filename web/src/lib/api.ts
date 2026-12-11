@@ -1,7 +1,10 @@
-// Empty default = same-origin relative URLs (the bundled-SPA layout). Set
-// VITE_API_BASE_URL only when running the Vite dev server (:5173) against an
-// API on a different port (:5135).
-export const apiBase = (import.meta.env.VITE_API_BASE_URL ?? "") as string;
+// Where the API answers. Call sites carry resource paths only ("/status", not
+// "/api/status"): the mount point belongs here, in one place, because it is a
+// property of the deployment rather than of the route. Deployed, the API is an
+// IIS child application at /api on the SPA's own hostname; in development the
+// Vite proxy forwards /api and the API strips it. Set VITE_API_BASE_URL only to
+// point a build at an API mounted somewhere else.
+export const apiBase = (import.meta.env.VITE_API_BASE_URL ?? "/api") as string;
 
 function getCookie(name: string): string | null {
   const match = document.cookie.match(new RegExp("(^|; )" + name + "=([^;]*)"));

@@ -127,7 +127,7 @@ export function EnvironmentsPage() {
     isError,
   } = useQuery<EnvironmentRecord[]>({
     queryKey: ["admin", "environments"],
-    queryFn: () => api<EnvironmentRecord[]>("/api/admin/environments"),
+    queryFn: () => api<EnvironmentRecord[]>("/admin/environments"),
   });
 
   // Work is listed everywhere, not just on a localhost origin: this page is

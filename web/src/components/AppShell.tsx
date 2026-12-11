@@ -120,7 +120,7 @@ function UserMenu({
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={async () => {
-            await api("/api/auth/logout", { method: "POST" });
+            await api("/auth/logout", { method: "POST" });
             await qc.invalidateQueries({ queryKey: ["auth", "me"] });
             nav("/login");
           }}

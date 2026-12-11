@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Bump.Api.Services.Controllers;
 
 [ApiController]
-[Route("api/admin/outages")]
+[Route("admin/outages")]
 [Tags("Outages")]
 [Authorize(AuthenticationSchemes = SessionAuthHandler.SchemeName, Roles = "admin")]
 public sealed class OutagesController : ControllerBase
@@ -42,7 +42,7 @@ public sealed class OutagesController : ControllerBase
             return JsonResults.UnprocessableEntity("Invalid title", "Title is required, 1-200 characters.").AsAction();
         }
         var outage = await _outages.CreateAsync(req.ServiceId, req.Title, req.Region, req.RootCause, autoCreated: false, createdBy: CurrentUserId(), ct);
-        return Created($"/api/admin/outages/{outage.OutageId}", outage);
+        return Created($"{Request.PathBase}/admin/outages/{outage.OutageId}", outage);
     }
 
     /// <summary>Fetch an outage along with every status update appended to it.</summary>
@@ -101,7 +101,7 @@ public sealed class OutagesController : ControllerBase
         var outage = await _outages.GetByIdAsync(id, ct);
         if (outage is null) return NotFound();
         var update = await _outages.AppendUpdateAsync(id, req.Status, req.Message, req.Published, CurrentUserId(), ct);
-        return Created($"/api/admin/outages/{id}/updates/{update.UpdateId}", update);
+        return Created($"{Request.PathBase}/admin/outages/{id}/updates/{update.UpdateId}", update);
     }
 
     public sealed record ResolveRequest(string Message);

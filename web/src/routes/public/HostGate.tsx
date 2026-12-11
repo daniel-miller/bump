@@ -22,7 +22,7 @@ export function HostGate() {
     queryKey: ["siteOwner"],
     queryFn: async () => {
       try {
-        return await api<SiteOwner>("/api/status/site");
+        return await api<SiteOwner>("/status/site");
       } catch (e) {
         if (e instanceof ApiError && e.status === 404) return null;
         throw e;

@@ -8,7 +8,7 @@ namespace Bump.Api.Controllers;
 [ProblemsAuthorize]
 [BypassCsrf]
 [EnableRateLimiting(RateLimiting.ProblemsPolicy)]
-[Route("api/problems")]
+[Route("problems")]
 [Tags("Problems")]
 [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
 [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
@@ -52,7 +52,7 @@ public sealed class ProblemsController : ControllerBase
         try
         {
             var id = await _repo.InsertAsync(payload);
-            return JsonResults.Created($"/api/problems/{id}", new ProblemCreatedResponse(id)).AsAction();
+            return JsonResults.Created($"{Request.PathBase}/problems/{id}", new ProblemCreatedResponse(id)).AsAction();
         }
         catch (ProblemRepository.UnknownAppException ex)
         {

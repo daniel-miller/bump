@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace Bump.Api.Auth.Controllers;
 
 [ApiController]
-[Route("api/auth")]
+[Route("auth")]
 [Tags("Auth")]
 [EnableRateLimiting(RateLimiting.AuthPolicy)]
 public sealed class AuthController : ControllerBase

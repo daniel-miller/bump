@@ -23,10 +23,13 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // "/api" is the mount point the SPA addresses the API through. The proxy
+    // forwards it as it is, and the API's development-only UsePathBase("/api")
+    // strips it there: the same job IIS does as the PathBase of the child
+    // application. Stripping it here instead would leave the API with no
+    // PathBase, so Swagger and Location headers would name paths without /api.
     proxy: {
       "/api": "http://localhost:5135",
-      "/swagger": "http://localhost:5135",
-      "/bot": "http://localhost:5135",
     },
   },
   build: {

@@ -49,10 +49,6 @@ node_modules/
 .vite/
 tsconfig.tsbuildinfo
 
-# Generated SPA bundle (staged into Bump.Api wwwroot by build.ps1)
-
-src/Bump.Api/wwwroot/
-
 npm-debug.log*
 yarn-error.log
 

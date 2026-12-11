@@ -42,7 +42,7 @@ export function AppDetailPage() {
     error,
   } = useQuery<AppRecord>({
     queryKey: ["admin", "apps", handle],
-    queryFn: () => api<AppRecord>(`/api/admin/apps/${encodeURIComponent(handle)}`),
+    queryFn: () => api<AppRecord>(`/admin/apps/${encodeURIComponent(handle)}`),
     enabled: !!handle,
     retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 3,
   });
@@ -54,7 +54,7 @@ export function AppDetailPage() {
     isError: servicesError,
   } = useQuery<ServiceRow[]>({
     queryKey: ["services"],
-    queryFn: () => api<ServiceRow[]>("/api/admin/services"),
+    queryFn: () => api<ServiceRow[]>("/admin/services"),
   });
 
   if (isLoading) return <div className="text-muted-foreground p-8">Loading...</div>;

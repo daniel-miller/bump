@@ -32,8 +32,6 @@ if (-not $Version) {
 $solution = Join-Path $repoRoot 'Bump.sln'
 $distDir = Join-Path $repoRoot 'dist'
 $webDir = Join-Path $repoRoot 'web'
-$apiDir = Join-Path $repoRoot 'src\Bump.Api'
-$wwwroot = Join-Path $apiDir 'wwwroot'
 
 $projects = @(
     @{ Name = 'Bump.Api'; Path = Join-Path $repoRoot 'src\Bump.Api\Bump.Api.csproj' },
@@ -66,12 +64,21 @@ finally {
     Pop-Location
 }
 
-# Stage SPA into Api wwwroot so dotnet publish picks it up as static content.
-if (Test-Path $wwwroot) {
-    Remove-Item $wwwroot -Recurse -Force
-}
-New-Item -ItemType Directory -Path $wwwroot | Out-Null
-Copy-Item -Path (Join-Path $webDir 'dist\*') -Destination $wwwroot -Recurse -Force
+# The SPA ships as its own Bump.Web package, the root of the Bump site. Bump.Api is a
+# child application at /api under it and carries no static files, so a release that
+# only changes the SPA never has to redeploy the API.
+$webZipPath = Join-Path $distDir "Bump.Web.$Version.zip"
+Compress-Archive -Path (Join-Path $webDir 'dist\*') -DestinationPath $webZipPath
+$webSize = [math]::Round((Get-Item $webZipPath).Length / 1KB, 1)
+Write-Host "  -> $webZipPath ($webSize KB)" -ForegroundColor Green
+
+$SecretsPath = "c:\base\me\secrets"
+$env:OCTOPUS_URL = (Get-Content -Path $SecretsPath\threadwork-octo-url.txt -TotalCount 1).Trim()
+$env:OCTOPUS_API_KEY = (Get-Content -Path $SecretsPath\threadwork-octo-key.txt -TotalCount 1).Trim()
+$env:OCTOPUS_SPACE = "Threadwork"
+
+octopus package upload --package $webZipPath --overwrite-mode OverwriteExisting
+if ($LASTEXITCODE -ne 0) { throw "octopus package upload failed with exit code $LASTEXITCODE" }
 
 Write-Host "Restoring packages..." -ForegroundColor Cyan
 dotnet restore $solution --verbosity quiet
@@ -122,11 +129,6 @@ foreach ($project in $projects) {
 
     $size = [math]::Round((Get-Item $zipPath).Length / 1KB, 1)
     Write-Host "  -> $zipPath ($size KB)" -ForegroundColor Green
-
-    $SecretsPath = "c:\base\me\secrets"
-    $env:OCTOPUS_URL = (Get-Content -Path $SecretsPath\threadwork-octo-url.txt -TotalCount 1).Trim()
-    $env:OCTOPUS_API_KEY = (Get-Content -Path $SecretsPath\threadwork-octo-key.txt -TotalCount 1).Trim()
-    $env:OCTOPUS_SPACE = "Threadwork"
 
     octopus package upload --package $zipPath --overwrite-mode OverwriteExisting
     if ($LASTEXITCODE -ne 0) { throw "octopus package upload failed with exit code $LASTEXITCODE" }

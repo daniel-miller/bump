@@ -125,7 +125,7 @@ function ExceptionBlock({ ex, depth = 0 }: { ex: ExceptionInfo; depth?: number }
 }
 
 function fetchMarkdown(problemKey: number) {
-  return api<string>(`/api/problems/${problemKey}`, {
+  return api<string>(`/problems/${problemKey}`, {
     headers: { Accept: "text/markdown" },
   });
 }
@@ -187,7 +187,7 @@ export function ProblemDetailPage() {
   const { id = "" } = useParams<{ id: string }>();
   const { data, isLoading, error } = useQuery<ProblemRecord>({
     queryKey: ["problems", id],
-    queryFn: () => api<ProblemRecord>(`/api/problems/${id}`),
+    queryFn: () => api<ProblemRecord>(`/problems/${id}`),
   });
 
   const [copied, setCopied] = useState(false);
@@ -243,7 +243,7 @@ export function ProblemDetailPage() {
                 onClick={async () => {
                   setResolveBusy(true);
                   try {
-                    await api<void>(`/api/problems/${data.problemKey}/unresolve`, {
+                    await api<void>(`/problems/${data.problemKey}/unresolve`, {
                       method: "POST",
                     });
                     await qc.invalidateQueries({ queryKey: ["problems"] });
@@ -265,7 +265,7 @@ export function ProblemDetailPage() {
                 onClick={async () => {
                   setResolveBusy(true);
                   try {
-                    await api<void>(`/api/problems/${data.problemKey}/resolve`, { method: "POST" });
+                    await api<void>(`/problems/${data.problemKey}/resolve`, { method: "POST" });
                     await qc.invalidateQueries({ queryKey: ["problems"] });
                     await qc.invalidateQueries({ queryKey: ["problems", id] });
                   } finally {
@@ -353,7 +353,7 @@ export function ProblemDetailPage() {
                 setDeleting(true);
                 setDeleteError(null);
                 try {
-                  await api<void>(`/api/problems/${data.problemKey}`, { method: "DELETE" });
+                  await api<void>(`/problems/${data.problemKey}`, { method: "DELETE" });
                   await qc.invalidateQueries({ queryKey: ["problems"] });
                   navigate("/problems");
                 } catch (e) {

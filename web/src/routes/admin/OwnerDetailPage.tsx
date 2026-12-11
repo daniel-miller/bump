@@ -49,11 +49,11 @@ export function OwnerDetailPage() {
   const nav = useNavigate();
   const { data } = useQuery<OwnerDetail>({
     queryKey: ["owners", handle],
-    queryFn: () => api<OwnerDetail>(`/api/admin/owners/${handle}`),
+    queryFn: () => api<OwnerDetail>(`/admin/owners/${handle}`),
   });
   const { data: services = [] } = useQuery<ServiceRow[]>({
     queryKey: ["services"],
-    queryFn: () => api<ServiceRow[]>("/api/admin/services"),
+    queryFn: () => api<ServiceRow[]>("/admin/services"),
   });
   const [selected, setSelected] = useState<number[]>([]);
   const [initialSelected, setInitialSelected] = useState<number[]>([]);
@@ -81,7 +81,7 @@ export function OwnerDetailPage() {
 
   const save = useMutation({
     mutationFn: () =>
-      api(`/api/admin/owners/${handle}`, {
+      api(`/admin/owners/${handle}`, {
         method: "PATCH",
         body: JSON.stringify({ serviceIds: selected }),
       }),
@@ -94,7 +94,7 @@ export function OwnerDetailPage() {
   const hostDirty = host.trim().toLowerCase() !== initialHost;
   const saveHost = useMutation({
     mutationFn: () =>
-      api(`/api/admin/owners/${handle}`, {
+      api(`/admin/owners/${handle}`, {
         method: "PATCH",
         // Empty string clears the hostname; the API lowercases and validates.
         body: JSON.stringify({ host: host.trim() }),
@@ -108,7 +108,7 @@ export function OwnerDetailPage() {
   const themeDirty = theme.trim() !== initialTheme.trim();
   const saveTheme = useMutation({
     mutationFn: (body: unknown) =>
-      api(`/api/admin/owners/${handle}/theme`, {
+      api(`/admin/owners/${handle}/theme`, {
         method: "PUT",
         body: JSON.stringify(body),
       }),
@@ -142,7 +142,7 @@ export function OwnerDetailPage() {
   }
 
   const remove = useMutation({
-    mutationFn: () => api(`/api/admin/owners/${handle}`, { method: "DELETE" }),
+    mutationFn: () => api(`/admin/owners/${handle}`, { method: "DELETE" }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["owners"] });
       nav("/owners");
@@ -385,7 +385,7 @@ function SubscribersCard({ handle, ownerName }: { handle: string; ownerName: str
     isError,
   } = useQuery<SubscriberRow[]>({
     queryKey,
-    queryFn: () => api<SubscriberRow[]>(`/api/admin/owners/${handle}/subscribers`),
+    queryFn: () => api<SubscriberRow[]>(`/admin/owners/${handle}/subscribers`),
   });
   const [emails, setEmails] = useState("");
   const [summary, setSummary] = useState<AddSummary | null>(null);
@@ -412,7 +412,7 @@ function SubscribersCard({ handle, ownerName }: { handle: string; ownerName: str
       };
       for (const [i, address] of addresses.entries()) {
         try {
-          await api(`/api/admin/owners/${handle}/subscribers`, {
+          await api(`/admin/owners/${handle}/subscribers`, {
             method: "POST",
             body: JSON.stringify({ email: address }),
           });
@@ -443,7 +443,7 @@ function SubscribersCard({ handle, ownerName }: { handle: string; ownerName: str
 
   const update = useMutation({
     mutationFn: (id: number) =>
-      api(`/api/admin/owners/${handle}/subscribers/${id}`, {
+      api(`/admin/owners/${handle}/subscribers/${id}`, {
         method: "PATCH",
         body: JSON.stringify({ email: editEmail.trim() }),
       }),
@@ -457,7 +457,7 @@ function SubscribersCard({ handle, ownerName }: { handle: string; ownerName: str
 
   const remove = useMutation({
     mutationFn: (id: number) =>
-      api(`/api/admin/owners/${handle}/subscribers/${id}`, { method: "DELETE" }),
+      api(`/admin/owners/${handle}/subscribers/${id}`, { method: "DELETE" }),
     onSuccess: async () => {
       setDeleting(null);
       setError(null);

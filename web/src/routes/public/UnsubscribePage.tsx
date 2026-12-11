@@ -12,7 +12,7 @@ export function UnsubscribePage() {
     (async () => {
       if (!token) return setState("error");
       try {
-        await api(`/api/subscribers/unsubscribe?token=${encodeURIComponent(token)}`, {
+        await api(`/subscribers/unsubscribe?token=${encodeURIComponent(token)}`, {
           method: "POST",
         });
         if (!cancelled) setState("done");

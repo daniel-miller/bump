@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Bump.Api.Services.Controllers;
 
 [ApiController]
-[Route("api/subscribers")]
+[Route("subscribers")]
 [Tags("Subscribers")]
 public sealed class SubscribersController : ControllerBase
 {

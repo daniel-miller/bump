@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Bump.Api.Controllers;
 
 [ApiController]
-[Route("api/version")]
+[Route("version")]
 [Tags("Version")]
 public sealed class VersionController : ControllerBase
 {

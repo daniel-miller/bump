@@ -22,7 +22,7 @@ export function AccountSecurityPage() {
 
   const changePw = useMutation({
     mutationFn: () =>
-      api("/api/accounts/me/password", {
+      api("/accounts/me/password", {
         method: "POST",
         body: JSON.stringify({ currentPassword: current, newPassword: next }),
       }),
@@ -41,7 +41,7 @@ export function AccountSecurityPage() {
 
   const startSetup = useMutation({
     mutationFn: () =>
-      api<{ secret: string; otpAuthUri: string; recoveryCodes: string[] }>("/api/accounts/me/mfa", {
+      api<{ secret: string; otpAuthUri: string; recoveryCodes: string[] }>("/accounts/me/mfa", {
         method: "POST",
         body: JSON.stringify({ password: setupPassword }),
       }),
@@ -62,7 +62,7 @@ export function AccountSecurityPage() {
 
   const verify = useMutation({
     mutationFn: () =>
-      api("/api/accounts/me/mfa/verifications", {
+      api("/accounts/me/mfa/verifications", {
         method: "POST",
         body: JSON.stringify({ code: verifyCode }),
       }),

@@ -10,7 +10,7 @@ namespace Bump.Api.Controllers;
 [ApiKeyAuthorize]
 [BypassCsrf]
 [EnableRateLimiting(RateLimiting.AppsPolicy)]
-[Route("api/apps")]
+[Route("apps")]
 [Tags("Apps")]
 [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
 [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
@@ -60,7 +60,7 @@ public sealed class AppsController : ControllerBase
         {
             var (major, minor, patch) = request.GetVersionOrDefault();
             var record = await _repo.CreateAsync(request.Handle, request.Name, request.Owner!, major, minor, patch);
-            return JsonResults.Created($"/api/apps/{record.AppHandle}", AppResponse.From(record)).AsAction();
+            return JsonResults.Created($"{Request.PathBase}/apps/{record.AppHandle}", AppResponse.From(record)).AsAction();
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
         {

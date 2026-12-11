@@ -409,15 +409,22 @@ namespace Bump.Api
             app.UseMiddleware<ProblemJsonExceptionHandler>();
             app.UseSerilogRequestLogging();
 
-            // No UsePathBase. Bump owns a hostname; it is never mounted under a
-            // path prefix. Sub-path hosting would put it on the same origin as
-            // whatever else lives there, which is a browser security boundary
-            // and not one a path divides - an XSS next door could read the CSRF
-            // cookie, which is deliberately not HttpOnly so the SPA can read it.
-            // Two things would break outright anyway: the Vite build has no
-            // `base`, so the SPA fetches /assets/* from the root, and the auth
-            // cookies hardcode Path = "/". UsePathBase fixes neither, so the
-            // knob only ever offered a blank page and leaking cookies.
+            // The route templates carry no prefix. Deployed, this app is an IIS child
+            // application at /api under the Bump.Web site, so IIS supplies the prefix as
+            // the PathBase and a request arrives here as /status. Bump.Web is the site
+            // root and serves the SPA; this app serves no static files.
+            //
+            // In development Kestrel is the root of its own port and nothing in front of
+            // it supplies a PathBase, so UsePathBase does IIS's job. The Vite proxy, a
+            // Bump.Sdk consumer and tools/get-problems.ps1 all address the API as /api
+            // on that port. It strips the prefix only when it is present, so /status
+            // answers too. Scoped to Development so a deployed app has one address.
+            //
+            // The SPA and the API stay on one hostname. The CSRF cookie is deliberately
+            // not HttpOnly so the SPA can read it, and both auth cookies use Path = "/",
+            // so nothing else may ever share this origin.
+            if (app.Environment.IsDevelopment())
+                app.UsePathBase("/api");
 
             app.UseSwagger();
             app.UseSwaggerUI(options =>
@@ -425,10 +432,6 @@ namespace Bump.Api
                 options.SwaggerEndpoint("v1/swagger.json", "Bump API v1");
                 options.RoutePrefix = "swagger";
             });
-
-            // SPA static assets (Vite build copied into wwwroot at publish time).
-            app.UseDefaultFiles();
-            app.UseStaticFiles();
 
             app.UseRouting();
             app.UseCors();
@@ -438,20 +441,12 @@ namespace Bump.Api
 
             app.MapControllers();
 
-            // The public board lived at /tenants/:slug until the owner and
-            // handle rename. Search engines still hold those URLs, so move
-            // them permanently rather than letting them fall through to 404.
-            app.MapGet("/tenants/{handle}", (string handle) =>
-                    Results.Redirect($"/boards/{Uri.EscapeDataString(handle)}", permanent: true))
-                .ExcludeFromDescription();
-
-            // Fallbacks only fire when no other endpoint matches. An unknown
-            // /api path is a problem+json 404, never the SPA shell; any other
-            // extensionless path is a client route (see SpaFallback).
-            app.MapFallback("/api/{**path}", () =>
+            // Everything this app answers is the API, so an unmatched path is a
+            // problem+json 404. Client routes and the /tenants redirect belong to
+            // Bump.Web (web/public/web.config).
+            app.MapFallback(() =>
                     JsonResults.NotFound("Not found", "No API endpoint matches this path."))
                 .ExcludeFromDescription();
-            app.MapFallback(SpaFallback.HandleAsync);
 
             app.Run();
         }

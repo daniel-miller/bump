@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Bump.Api.Controllers;
 
 [ApiController]
-[Route("api/admin/servers")]
+[Route("admin/servers")]
 [Tags("Servers")]
 [Authorize(AuthenticationSchemes = SessionAuthHandler.SchemeName, Roles = "admin")]
 public sealed class AdminServersController : ControllerBase

@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Bump.Api.Services.Controllers;
 
 [ApiController]
-[Route("api/admin/services")]
+[Route("admin/services")]
 [Tags("Services")]
 [Authorize(AuthenticationSchemes = SessionAuthHandler.SchemeName, Roles = "admin")]
 public sealed class ServicesController : ControllerBase
@@ -93,7 +93,7 @@ public sealed class ServicesController : ControllerBase
         try
         {
             var m = await _services.CreateAsync(req.Handle, req.Name, req.Url, req.Owner, req.Environment, req.App!, ct);
-            return Created($"/api/admin/services/{m.ServiceHandle}", new { handle = m.ServiceHandle });
+            return Created($"{Request.PathBase}/admin/services/{m.ServiceHandle}", new { handle = m.ServiceHandle });
         }
         catch (Npgsql.PostgresException ex) when (ex.SqlState == "23505")
         {

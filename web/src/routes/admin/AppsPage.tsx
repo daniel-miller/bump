@@ -53,7 +53,7 @@ export function AppsPage() {
     isError,
   } = useQuery<AppRecord[]>({
     queryKey: ["admin", "apps"],
-    queryFn: () => api<AppRecord[]>("/api/admin/apps"),
+    queryFn: () => api<AppRecord[]>("/admin/apps"),
   });
 
   const [editing, setEditing] = useState<AppRecord | null>(null);
@@ -136,7 +136,7 @@ function EditAppDialog({ app, onClose, onSaved, onDeleted }: EditAppDialogProps)
 
   const { data: owners = [] } = useQuery<OwnerOption[]>({
     queryKey: ["owners"],
-    queryFn: () => api<OwnerOption[]>("/api/admin/owners"),
+    queryFn: () => api<OwnerOption[]>("/admin/owners"),
     enabled: app !== null,
   });
 
@@ -167,7 +167,7 @@ function EditAppDialog({ app, onClose, onSaved, onDeleted }: EditAppDialogProps)
   const save = useMutation({
     mutationFn: () => {
       if (!app) throw new Error("no app");
-      return api<AppRecord>(`/api/admin/apps/${encodeURIComponent(app.appHandle)}`, {
+      return api<AppRecord>(`/admin/apps/${encodeURIComponent(app.appHandle)}`, {
         method: "PATCH",
         body: JSON.stringify({
           handle,
@@ -190,7 +190,7 @@ function EditAppDialog({ app, onClose, onSaved, onDeleted }: EditAppDialogProps)
   const remove = useMutation({
     mutationFn: () => {
       if (!app) throw new Error("no app");
-      return api<void>(`/api/admin/apps/${encodeURIComponent(app.appHandle)}`, {
+      return api<void>(`/admin/apps/${encodeURIComponent(app.appHandle)}`, {
         method: "DELETE",
       });
     },

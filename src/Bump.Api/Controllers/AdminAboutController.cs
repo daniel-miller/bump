@@ -10,7 +10,7 @@ using Npgsql;
 namespace Bump.Api.Controllers;
 
 [ApiController]
-[Route("api/admin/about")]
+[Route("admin/about")]
 [Tags("About")]
 [Authorize(AuthenticationSchemes = SessionAuthHandler.SchemeName, Roles = "admin")]
 public sealed class AdminAboutController : ControllerBase

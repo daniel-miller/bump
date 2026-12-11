@@ -14,10 +14,10 @@ public static class TwoFactorRecoveryCodes
             """;
         return new MailMessage
         {
-            To = new[] { toEmail },
+            To = toEmail,
             Subject = "Your Bump recovery codes",
             Text = text,
-            Tags = new[] { "auth", "2fa" }
+            Tag = "TwoFactorRecoveryCodes"
         };
     }
 }
@@ -34,10 +34,10 @@ public static class TestEmail
             """;
         return new MailMessage
         {
-            To = new[] { toEmail },
+            To = toEmail,
             Subject = "Bump test email",
             Text = text,
-            Tags = new[] { "account", "test" }
+            Tag = "TestEmail"
         };
     }
 }
@@ -56,10 +56,10 @@ public static class EmailChangeConfirm
             """;
         return new MailMessage
         {
-            To = new[] { toEmail },
+            To = toEmail,
             Subject = "Confirm your new Bump email",
             Text = text,
-            Tags = new[] { "auth", "email-change" }
+            Tag = "EmailChangeConfirm"
         };
     }
 }
@@ -78,10 +78,10 @@ public static class PasswordReset
             """;
         return new MailMessage
         {
-            To = new[] { toEmail },
+            To = toEmail,
             Subject = "Reset your Bump password",
             Text = text,
-            Tags = new[] { "auth", "password-reset" }
+            Tag = "PasswordReset"
         };
     }
 }
@@ -102,10 +102,10 @@ public static class SubscriberConfirm
             """;
         return new MailMessage
         {
-            To = new[] { toEmail },
+            To = toEmail,
             Subject = $"Confirm your subscription to {boardName}",
             Text = text,
-            Tags = new[] { "subscriber", "confirm" }
+            Tag = "SubscriberConfirm"
         };
     }
 }
@@ -131,10 +131,10 @@ public static class SubscriberAdded
             """;
         return new MailMessage
         {
-            To = new[] { toEmail },
+            To = toEmail,
             Subject = $"You are subscribed to {boardName} status updates",
             Text = text,
-            Tags = new[] { "subscriber", "added" }
+            Tag = "SubscriberAdded"
         };
     }
 }
@@ -153,10 +153,10 @@ public static class OutageOpened
             """;
         return new MailMessage
         {
-            To = new[] { toEmail },
+            To = toEmail,
             Subject = $"[{boardName}] Outage: {title}",
             Text = text,
-            Tags = new[] { "outage", "opened" }
+            Tag = "OutageOpened"
         };
     }
 }
@@ -178,10 +178,10 @@ public static class OutageResolved
             """;
         return new MailMessage
         {
-            To = new[] { toEmail },
+            To = toEmail,
             Subject = $"[{boardName}] Resolved: {title}",
             Text = text,
-            Tags = new[] { "outage", "resolved" }
+            Tag = "OutageResolved"
         };
     }
 }
@@ -213,10 +213,10 @@ public static class AnnouncementPublished
             """;
         return new MailMessage
         {
-            To = new[] { toEmail },
+            To = toEmail,
             Subject = $"[{boardName}] {title}",
             Text = text,
-            Tags = new[] { "announcement" }
+            Tag = "AnnouncementPublished"
         };
     }
 }

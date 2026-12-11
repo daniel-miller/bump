@@ -15,14 +15,14 @@ public sealed class OwnersController : ControllerBase
 {
     private readonly OwnerRepository _owners;
     private readonly SubscriberRepository _subscribers;
-    private readonly IMailgunClient _mail;
+    private readonly IMailClient _mail;
     private readonly IConfiguration _config;
     private readonly SubscribersSettings _settings;
 
     public OwnersController(
         OwnerRepository owners,
         SubscriberRepository subscribers,
-        IMailgunClient mail,
+        IMailClient mail,
         IConfiguration config,
         SubscribersSettings settings)
     {

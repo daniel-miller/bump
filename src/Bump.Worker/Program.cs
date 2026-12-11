@@ -124,24 +124,23 @@ try
     builder.Services.AddSingleton<AnnouncementRepository>();
     builder.Services.AddSingleton<SubscriberRepository>();
 
-    var mailgun = new MailgunOptions
+    // Optional, matching Bump.Api and the README. ClipMailClient logs and returns on every
+    // send when Clip is not set, so the worker still probes and schedules; it just cannot mail
+    // a board's subscribers. Clip settings that are only half set stop the worker.
+    var clip = builder.Configuration.GetSection("Bump:Clip").Get<ClipOptions>() ?? new ClipOptions();
+    var clipProblems = clip.Problems();
+    if (clipProblems.Count > 0)
     {
-        ApiKey = builder.Configuration["Bump:Mailgun:ApiKey"] ?? "",
-        Domain = builder.Configuration["Bump:Mailgun:Domain"] ?? "",
-        From = builder.Configuration["Bump:Mailgun:From"] ?? "Bump <bump@example.com>",
-        Region = builder.Configuration["Bump:Mailgun:Region"] ?? "us"
-    };
-    // Optional, matching Bump.Api and the README. MailgunClient logs and returns on every
-    // send when unconfigured, so the worker still probes and schedules; it just cannot mail
-    // a board's subscribers.
-    if (string.IsNullOrWhiteSpace(mailgun.ApiKey) || string.IsNullOrWhiteSpace(mailgun.Domain))
-    {
-        Log.Warning("Bump:Mailgun:ApiKey or Bump:Mailgun:Domain is empty. Outbound email is disabled - "
-            + "subscribers will not hear of outages or announcements. Set both in "
-            + "config/appsettings.work.json to enable them.");
+        throw new InvalidOperationException("Bump:Clip is not set correctly. " + string.Join(" ", clipProblems));
     }
-    builder.Services.AddSingleton(mailgun);
-    builder.Services.AddHttpClient<IMailgunClient, MailgunClient>();
+    if (!clip.IsConfigured)
+    {
+        Log.Warning("Bump:Clip:BaseUrl is empty. Outbound email is disabled - subscribers will not "
+            + "hear of outages or announcements. Set Bump:Clip in config/appsettings.work.json to "
+            + "enable them.");
+    }
+    builder.Services.AddSingleton(clip);
+    builder.Services.AddHttpClient<IMailClient, ClipMailClient>();
 
     // Probe HTTP client (named, configured for services). The handler is
     // a SocketsHttpHandler whose ConnectCallback re-resolves DNS on every

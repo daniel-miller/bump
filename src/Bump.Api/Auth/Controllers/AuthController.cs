@@ -24,7 +24,7 @@ public sealed class AuthController : ControllerBase
     private readonly PasswordResetTokenRepository _resetTokens;
     private readonly JwtIssuer _jwt;
     private readonly BumpCookieOptions _cookies;
-    private readonly IMailgunClient _mail;
+    private readonly IMailClient _mail;
     private readonly IConfiguration _config;
     private readonly TokenSettings _tokens;
 
@@ -35,7 +35,7 @@ public sealed class AuthController : ControllerBase
         PasswordResetTokenRepository resetTokens,
         JwtIssuer jwt,
         BumpCookieOptions cookies,
-        IMailgunClient mail,
+        IMailClient mail,
         IConfiguration config,
         TokenSettings tokens)
     {

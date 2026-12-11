@@ -200,26 +200,25 @@ namespace Bump.Api
 
             builder.Services.AddSingleton<Migrator>();
 
-            // ---- Mailgun ----
-            var mailgunOpts = new MailgunOptions
+            // ---- Clip ----
+            // Clip is optional, as the README says: a clone without it still runs, it just
+            // cannot send. ClipMailClient logs and returns on every send when Clip is not set,
+            // so the one loud line belongs here at boot, not in whichever request first tries
+            // to send a password reset. Clip settings that are only half set stop the app.
+            var clipOpts = builder.Configuration.GetSection("Bump:Clip").Get<ClipOptions>() ?? new ClipOptions();
+            var clipProblems = clipOpts.Problems();
+            if (clipProblems.Count > 0)
             {
-                ApiKey = builder.Configuration["Bump:Mailgun:ApiKey"] ?? "",
-                Domain = builder.Configuration["Bump:Mailgun:Domain"] ?? "",
-                From = builder.Configuration["Bump:Mailgun:From"] ?? "Bump <bump@example.com>",
-                Region = builder.Configuration["Bump:Mailgun:Region"] ?? "us",
-            };
-            // Mailgun is optional, as the README says: a clone without an account still runs,
-            // it just cannot send. MailgunClient already logs and returns on every send, so
-            // the only thing missing was a single loud line at boot instead of a warning
-            // buried in whichever request first tried to send a password reset.
-            if (string.IsNullOrWhiteSpace(mailgunOpts.ApiKey) || string.IsNullOrWhiteSpace(mailgunOpts.Domain))
-            {
-                Log.Warning("Bump:Mailgun:ApiKey or Bump:Mailgun:Domain is empty. Outbound email is disabled - "
-                    + "password resets, email-change confirmations, subscriber confirmations, and alert digests "
-                    + "will not be delivered. Set both in config/appsettings.work.json to enable them.");
+                throw new InvalidOperationException("Bump:Clip is not set correctly. " + string.Join(" ", clipProblems));
             }
-            builder.Services.AddSingleton(mailgunOpts);
-            builder.Services.AddHttpClient<IMailgunClient, MailgunClient>();
+            if (!clipOpts.IsConfigured)
+            {
+                Log.Warning("Bump:Clip:BaseUrl is empty. Outbound email is disabled - password resets, "
+                    + "email-change confirmations and subscriber confirmations will not be delivered. "
+                    + "Set Bump:Clip in config/appsettings.work.json to enable them.");
+            }
+            builder.Services.AddSingleton(clipOpts);
+            builder.Services.AddHttpClient<IMailClient, ClipMailClient>();
 
             // ---- Bearer secrets ----
             // Both keys ship empty and are substituted per deployment. Empty has to stop

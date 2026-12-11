@@ -7,10 +7,10 @@ A status-page and observability platform built around a versioned-app registry. 
 - **Uptime monitoring.** Probe HTTP services on a fixed interval, record per-bar uptime and latency, and roll up daily summaries. Three failed probes in a row (`Bump:Services:FailureThreshold`) open an outage, push an alert to the alert contact through Pushover, and email the board's subscribers; the same number of answered probes resolves an outage the prober opened and tells them both that the service is back. Alerts go by push rather than email so that a broken mail service cannot silence the monitor that would report it.
 - **Outages and announcements.** Publish outage timelines and scheduled announcements, scoped globally or per owner.
 - **Public status pages.** Compose per-owner or global status, served by a bundled React SPA.
-- **Subscribers.** Confirmed-opt-in email subscribers per owner, with per-board caps and one-click unsubscribe.
+- **Subscribers.** Confirmed-opt-in email subscribers per owner, with per-board caps and one-click unsubscribe. An outage or announcement reaches a board's subscribers as one Clip dispatch, each with their own unsubscribe link.
 - **Accounts.** Cookie-session login with CSRF, password reset, email change, and TOTP MFA + recovery codes.
 
-Built on .NET 10 (ASP.NET Core MVC), Dapper, Npgsql, Newtonsoft.Json, Serilog, Mailgun, and Pushover. Frontend is React + Vite + Tailwind, bundled into the API's `wwwroot` at publish time.
+Built on .NET 10 (ASP.NET Core MVC), Dapper, Npgsql, Newtonsoft.Json, Serilog, Clip, and Pushover. Frontend is React + Vite + Tailwind, bundled into the API's `wwwroot` at publish time.
 
 ## Projects
 
@@ -27,7 +27,7 @@ Built on .NET 10 (ASP.NET Core MVC), Dapper, Npgsql, Newtonsoft.Json, Serilog, M
 - PostgreSQL 13 or later.
 - Node.js 24+ and npm (pinned via `.nvmrc`).
 - PowerShell 7+ (for the release build script).
-- A Mailgun account (optional; required for password resets, subscriber confirmations, and subscribers' outage and announcement emails). Both hosts start without it and log a warning at boot; nothing is delivered until it is set.
+- A Clip client and key (optional; required for password resets, subscriber confirmations, and subscribers' outage and announcement emails). Clip is Threadwork's mail broker (`daniel-miller/clip`): Bump hands each email to it, and Clip sends it and keeps the outcome. Both hosts start without it and log a warning at boot; nothing is delivered until it is set. A local Clip in shredder mode takes Bump's email and sends nothing.
 - A Pushover application token and user key (optional; required for outage alerts and problem digests to the alert contact). The worker starts without them and logs a warning at boot, and refuses to start with only one of the two.
 
 ## Getting started
@@ -278,7 +278,7 @@ Shared by the API and the worker:
 | Key                              | Purpose                                                                |
 | :------------------------------- | :--------------------------------------------------------------------- |
 | `Bump:Database:ConnectionString` | Postgres connection string.                                            |
-| `Bump:Mailgun:*`                 | Mailgun API key, domain, From, Region (`us` or `eu`). Optional; empty disables outbound email with a warning at boot. |
+| `Bump:Clip:*`                    | Clip's API address (`BaseUrl`), the key Clip issued to the client `bump` (`ApiKey`), the sending domain Clip granted it (`Domain`), and the From address at that domain (`From`). Optional; an empty `BaseUrl` disables outbound email with a warning at boot, and a `BaseUrl` without the other three stops both hosts. |
 | `Bump:Services:*`                | Probe interval, timeout, degraded-latency threshold, history bars, abuse contact, maintenance windows. |
 | `Bump:Web:BaseUrl`               | Public status-page URL, embedded in outgoing emails and the probe user agent. Both hosts refuse to start when empty. |
 

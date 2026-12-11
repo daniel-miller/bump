@@ -19,7 +19,7 @@ public sealed class AnnouncementScheduler : BackgroundService
     private readonly NpgsqlDataSource _dataSource;
     private readonly OwnerRepository _owners;
     private readonly SubscriberRepository _subscribers;
-    private readonly IMailgunClient _mail;
+    private readonly IMailClient _mail;
     private readonly TimeSpan _interval;
     private readonly string _publicBaseUrl;
     private readonly WorkerStatus _status;
@@ -31,7 +31,7 @@ public sealed class AnnouncementScheduler : BackgroundService
         NpgsqlDataSource dataSource,
         OwnerRepository owners,
         SubscriberRepository subscribers,
-        IMailgunClient mail,
+        IMailClient mail,
         WorkerStatus status)
     {
         _logger = logger;
@@ -104,7 +104,9 @@ public sealed class AnnouncementScheduler : BackgroundService
 
         await tx.CommitAsync(ct);
 
-        // Send emails outside the transaction.
+        // Send emails outside the transaction. Each board's subscribers get the announcement as
+        // one dispatch, each with their own unsubscribe link. A board whose dispatch Clip refuses
+        // is logged, and the other boards still hear of the announcement.
         foreach (var a in list)
         {
             if (!a.NotifySubscribers) continue;
@@ -114,10 +116,19 @@ public sealed class AnnouncementScheduler : BackgroundService
                 var owner = await _owners.GetByIdAsync(ownerId, ct);
                 if (owner is null) continue;
                 var subs = await _subscribers.ListConfirmedAsync(ownerId, ct);
-                foreach (var s in subs)
+                var messages = subs
+                    .Select(s => AnnouncementPublished.Build(s.SubscriberEmail, owner.OwnerName,
+                        a.AnnouncementTitle, a.AnnouncementContent,
+                        $"{_publicBaseUrl}/unsubscribe?token={SubscriberRepository.EncodeToken(s.UnsubscribeToken)}"))
+                    .ToList();
+                try
                 {
-                    var unsubUrl = $"{_publicBaseUrl}/unsubscribe?token={SubscriberRepository.EncodeToken(s.UnsubscribeToken)}";
-                    await _mail.SendAsync(AnnouncementPublished.Build(s.SubscriberEmail, owner.OwnerName, a.AnnouncementTitle, a.AnnouncementContent, unsubUrl), ct);
+                    await _mail.SendAllAsync(messages, ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogError(ex, "Announcement {AnnouncementId} did not reach the subscribers of {Owner}.",
+                        a.AnnouncementId, owner.OwnerName);
                 }
             }
         }

@@ -21,7 +21,7 @@ public sealed class ServiceProber : BackgroundService
     private readonly OutageRepository _outages;
     private readonly OwnerRepository _owners;
     private readonly SubscriberRepository _subscribers;
-    private readonly IMailgunClient _mail;
+    private readonly IMailClient _mail;
     private readonly IPushClient _push;
     private readonly IHttpClientFactory _httpFactory;
     private readonly WorkerStatus _status;
@@ -41,7 +41,7 @@ public sealed class ServiceProber : BackgroundService
         OutageRepository outages,
         OwnerRepository owners,
         SubscriberRepository subscribers,
-        IMailgunClient mail,
+        IMailClient mail,
         IPushClient push,
         IHttpClientFactory httpFactory,
         WorkerStatus status)
@@ -241,8 +241,9 @@ public sealed class ServiceProber : BackgroundService
             OutageResolved.Build(email, board, outage.OutageTitle, startedAt, resolved, downFor, unsubUrl), ct);
     }
 
-    // Emails the confirmed subscribers of every board that carries the service.
-    // build receives the address, the board name, and that subscriber's unsubscribe link.
+    // Emails the confirmed subscribers of every board that carries the service, as one dispatch
+    // per board. build receives the address, the board name, and that subscriber's unsubscribe
+    // link. A board whose dispatch Clip refuses is logged, and the other boards still hear.
     private async Task NotifySubscribersAsync(
         int serviceId, Func<string, string, string, MailMessage> build, CancellationToken ct)
     {
@@ -252,10 +253,18 @@ public sealed class ServiceProber : BackgroundService
             var owner = await _owners.GetByIdAsync(ownerId, ct);
             if (owner is null) continue;
             var subs = await _subscribers.ListConfirmedAsync(ownerId, ct);
-            foreach (var s in subs)
+            var messages = subs
+                .Select(s => build(s.SubscriberEmail, owner.OwnerName,
+                    $"{_publicBaseUrl}/unsubscribe?token={SubscriberRepository.EncodeToken(s.UnsubscribeToken)}"))
+                .ToList();
+            try
             {
-                var unsubUrl = $"{_publicBaseUrl}/unsubscribe?token={SubscriberRepository.EncodeToken(s.UnsubscribeToken)}";
-                await _mail.SendAsync(build(s.SubscriberEmail, owner.OwnerName, unsubUrl), ct);
+                await _mail.SendAllAsync(messages, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(ex, "The subscribers of {Owner} did not hear of service {ServiceId}.",
+                    owner.OwnerName, serviceId);
             }
         }
     }

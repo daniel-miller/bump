@@ -33,7 +33,7 @@ In scope:
 
 Out of scope:
 
-- Third-party services Bump integrates with (Mailgun, Pushover). Report those to their respective vendors.
+- Third-party services Bump integrates with (Pushover, and Mailgun as Clip's courier). Report those to their respective vendors. Clip, the mail broker Bump sends through, lives in its own repository (`daniel-miller/clip`).
 - Issues that require a pre-compromised host, account, or network position with no realistic path from an external attacker.
 - Self-XSS, missing security headers without a demonstrated impact, or volumetric DoS without an amplification primitive.
 - Findings produced solely by automated scanners without a working proof of concept.

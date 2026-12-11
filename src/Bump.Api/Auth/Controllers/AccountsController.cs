@@ -18,7 +18,7 @@ public sealed class AccountsController : ControllerBase
     private readonly UserSessionRepository _sessions;
     private readonly EmailChangeTokenRepository _emailChange;
     private readonly UserRecoveryCodeRepository _recovery;
-    private readonly IMailgunClient _mail;
+    private readonly IMailClient _mail;
     private readonly IConfiguration _config;
     private readonly TokenSettings _tokens;
 
@@ -27,7 +27,7 @@ public sealed class AccountsController : ControllerBase
         UserSessionRepository sessions,
         EmailChangeTokenRepository emailChange,
         UserRecoveryCodeRepository recovery,
-        IMailgunClient mail,
+        IMailClient mail,
         IConfiguration config,
         TokenSettings tokens)
     {

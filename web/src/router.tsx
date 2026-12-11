@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter } from "react-router";
 import { BoardPage } from "@/routes/public/BoardPage";
 import { HostGate } from "@/routes/public/HostGate";
 import { NotFoundPage } from "@/routes/public/NotFoundPage";

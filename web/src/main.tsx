@@ -1,7 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { RouterProvider } from "react-router-dom";
+import { RouterProvider } from "react-router";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/geist-mono";
 // Font Awesome Pro: core plus only the styles in use. Sharp Regular is the

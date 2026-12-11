@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using Bump.Api;
 using Bump.Api.Mail;
+using Bump.Api.Push;
 using Bump.Api.Services;
 using Bump.Worker;
 using Bump.Worker.Announcements;
@@ -68,13 +69,13 @@ try
     }
     builder.WebHost.UseUrls(workerUrls.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
-    // Same reasoning as Bump.Api: outage-alert and digest emails embed this link.
+    // Same reasoning as Bump.Api: subscriber emails and problem digests embed this link.
     var webBaseUrl = builder.Configuration["Bump:Web:BaseUrl"];
     if (string.IsNullOrWhiteSpace(webBaseUrl))
     {
         throw new InvalidOperationException(
-            "Bump:Web:BaseUrl is empty. It is the public status-page URL embedded in outage alerts and "
-            + "problem digests. Set it via config/appsettings.work.json or the Bump__Web__BaseUrl "
+            "Bump:Web:BaseUrl is empty. It is the public status-page URL embedded in subscriber emails "
+            + "and problem digests. Set it via config/appsettings.work.json or the Bump__Web__BaseUrl "
             + "environment variable.");
     }
 
@@ -94,15 +95,24 @@ try
     var alertSettings = builder.Configuration.GetSection("Bump:Worker:Alerts").Get<AlertsSettings>() ?? new AlertsSettings();
     var announcementSettings = builder.Configuration.GetSection("Bump:Worker:Announcements").Get<AnnouncementsSettings>() ?? new AnnouncementsSettings();
 
-    // AlertWorker used to throw on a missing recipient from its constructor, which surfaces as
-    // a hosted-service start failure rather than a config error. Check it here instead.
-    if (string.IsNullOrWhiteSpace(alertSettings.Contact))
+    // Pushover is optional, like Mailgun, so a clone runs without an account. Half a
+    // configuration is a mistake rather than a choice, so it stops the worker.
+    var pushover = alertSettings.Pushover;
+    if (string.IsNullOrWhiteSpace(pushover.AppToken) != string.IsNullOrWhiteSpace(pushover.UserKey))
     {
         throw new InvalidOperationException(
-            "Bump:Worker:Alerts:Contact is empty. It is the recipient of alert digests and outage "
-            + "emails. Set it via config/appsettings.work.json or the Bump__Worker__Alerts__Contact "
-            + "environment variable.");
+            "Bump:Worker:Alerts:Pushover needs both AppToken and UserKey, or neither. Set them via "
+            + "config/appsettings.work.json or the Bump__Worker__Alerts__Pushover__AppToken and "
+            + "Bump__Worker__Alerts__Pushover__UserKey environment variables.");
     }
+    if (!pushover.IsConfigured)
+    {
+        Log.Warning("Bump:Worker:Alerts:Pushover is not set. Outage alerts and problem digests "
+            + "will not be delivered. Set AppToken and UserKey in config/appsettings.work.json "
+            + "to enable them.");
+    }
+    builder.Services.AddSingleton(pushover);
+    builder.Services.AddHttpClient<IPushClient, PushoverClient>();
 
     builder.Services.AddSingleton(serviceSettings);
     builder.Services.AddSingleton(alertSettings);
@@ -123,11 +133,11 @@ try
     };
     // Optional, matching Bump.Api and the README. MailgunClient logs and returns on every
     // send when unconfigured, so the worker still probes and schedules; it just cannot mail
-    // an outage alert or a digest.
+    // a board's subscribers.
     if (string.IsNullOrWhiteSpace(mailgun.ApiKey) || string.IsNullOrWhiteSpace(mailgun.Domain))
     {
         Log.Warning("Bump:Mailgun:ApiKey or Bump:Mailgun:Domain is empty. Outbound email is disabled - "
-            + "outage alerts and problem digests will not be delivered. Set both in "
+            + "subscribers will not hear of outages or announcements. Set both in "
             + "config/appsettings.work.json to enable them.");
     }
     builder.Services.AddSingleton(mailgun);

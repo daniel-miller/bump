@@ -1,5 +1,3 @@
-using System.Text.Encodings.Web;
-
 namespace Bump.Api.Mail.MailTemplates;
 
 public static class TwoFactorRecoveryCodes
@@ -188,54 +186,8 @@ public static class OutageResolved
     }
 }
 
-public static class OutageAlert
-{
-    public static MailMessage Build(string toEmail, string serviceName, string title, string startedAt, string detail)
-    {
-        var text = $"""
-            New outage on {serviceName}: {title}
-
-            Started: {startedAt}
-            {detail}
-            """;
-        return new MailMessage
-        {
-            To = new[] { toEmail },
-            Subject = $"[Bump] Outage: {title}",
-            Text = text,
-            Tags = new[] { "outage", "alert" }
-        };
-    }
-}
-
-/// <summary>The alert contact's counterpart to <see cref="OutageAlert"/>, sent when the
-/// prober resolves an outage it opened.</summary>
-public static class OutageRecovered
-{
-    public static MailMessage Build(
-        string toEmail, string serviceName, string title, string startedAt, string resolvedAt, string downFor,
-        string detail)
-    {
-        var text = $"""
-            {serviceName} is responding again: {title}
-
-            Started:  {startedAt}
-            Resolved: {resolvedAt}
-            Down for: {downFor}
-            {detail}
-            """;
-        return new MailMessage
-        {
-            To = new[] { toEmail },
-            Subject = $"[Bump] Recovered: {title}",
-            Text = text,
-            Tags = new[] { "outage", "recovered" }
-        };
-    }
-}
-
-/// <summary>An outage's length for an email: "under a minute", "41 min", "3 h 41 min",
-/// "2 d 5 h". Whole units only; the email also carries the exact start and end.</summary>
+/// <summary>An outage's length for an email or a push: "under a minute", "41 min", "3 h 41 min",
+/// "2 d 5 h". Whole units only; the message also carries the exact start and end.</summary>
 public static class OutageDuration
 {
     public static string Describe(TimeSpan duration)
@@ -267,89 +219,4 @@ public static class AnnouncementPublished
             Tags = new[] { "announcement" }
         };
     }
-}
-
-public static class ProblemDigest
-{
-    public sealed record DigestEntry(
-        string Fingerprint,
-        string Type,
-        string Title,
-        string AppHandle,
-        string AppName,
-        string Environment,
-        string EnvironmentName,
-        int Occurrences,
-        DateTimeOffset LastSeen,
-        long LatestProblemKey);
-
-    public static MailMessage Build(string toEmail, DigestEntry e, string publicBaseUrl)
-    {
-        var trimmedBase = (publicBaseUrl ?? "").TrimEnd('/');
-        var detailUrl = string.IsNullOrEmpty(trimmedBase)
-            ? null
-            : $"{trimmedBase}/problems/{e.LatestProblemKey}";
-
-        var intro = $"An unexpected problem occurred in the {e.AppName} application running in the {e.EnvironmentName} environment. See below for a summary.";
-
-        var text = detailUrl is null
-            ? $"""
-                {intro}
-
-                Type: {e.Type}
-                Title: {e.Title}
-                App: {e.AppHandle}
-                Environment: {e.Environment}
-                Occurrences: {e.Occurrences}
-                Last seen: {e.LastSeen:u}
-                Fingerprint: {e.Fingerprint}
-                """
-            : $"""
-                {intro}
-
-                Visit this page for a detailed report: {detailUrl}
-
-                Type: {e.Type}
-                Title: {e.Title}
-                App: {e.AppHandle}
-                Environment: {e.Environment}
-                Occurrences: {e.Occurrences}
-                Last seen: {e.LastSeen:u}
-                Fingerprint: {e.Fingerprint}
-                """;
-
-        var introHtml = $"<p style=\"font-family:-apple-system,Segoe UI,Arial,sans-serif;font-size:14px;line-height:1.5\">{HtmlEncoder.Default.Encode(intro)}</p>";
-        var linkHtml = detailUrl is null
-            ? ""
-            : $"<p style=\"font-family:-apple-system,Segoe UI,Arial,sans-serif;font-size:14px;line-height:1.5\">"
-              + $"Visit <a href=\"{HtmlEncoder.Default.Encode(detailUrl)}\">this page</a> for a detailed report."
-              + "</p>";
-
-        var html = $"""
-            {introHtml}
-            {linkHtml}
-            <table style="border-collapse:collapse;font-family:-apple-system,Segoe UI,Arial,sans-serif;font-size:14px">
-              {Row("Type",        e.Type)}
-              {Row("Title",       e.Title)}
-              {Row("App",         e.AppHandle)}
-              {Row("Environment", e.Environment)}
-              {Row("Occurrences", e.Occurrences.ToString())}
-              {Row("Last seen",   e.LastSeen.ToString("u"))}
-              {Row("Fingerprint", e.Fingerprint)}
-            </table>
-            """;
-
-        return new MailMessage
-        {
-            To = new[] { toEmail },
-            Subject = $"[Bump] {e.Type} in {e.AppHandle} ({e.Environment})",
-            Text = text,
-            Html = html,
-            Tags = new[] { "problem", "digest" }
-        };
-    }
-
-    private static string Row(string label, string value) =>
-        $"<tr><td style=\"padding:2px 16px 2px 0;color:#666;vertical-align:top\">{HtmlEncoder.Default.Encode(label)}</td>"
-        + $"<td style=\"padding:2px 0;vertical-align:top\">{HtmlEncoder.Default.Encode(value)}</td></tr>";
 }

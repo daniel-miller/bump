@@ -1,6 +1,5 @@
 using Bump.Api;
-using Bump.Api.Mail;
-using Bump.Api.Mail.MailTemplates;
+using Bump.Api.Push;
 using Npgsql;
 
 namespace Bump.Worker;
@@ -9,24 +8,22 @@ public class AlertWorker : BackgroundService
 {
     private readonly ILogger<AlertWorker> _logger;
     private readonly string _connectionString;
-    private readonly IMailgunClient _mail;
-    private readonly string _alertRecipient;
+    private readonly IPushClient _push;
     private readonly string _publicBaseUrl;
     private readonly WorkerStatus _status;
     private readonly TimeSpan _interval;
 
-    public AlertWorker(ILogger<AlertWorker> logger, IConfiguration config, AlertsSettings alerts, IMailgunClient mail, WorkerStatus status)
+    public AlertWorker(ILogger<AlertWorker> logger, IConfiguration config, AlertsSettings alerts, IPushClient push, WorkerStatus status)
     {
         _logger = logger;
         _status = status;
-        _mail = mail;
+        _push = push;
         _connectionString = config["Bump:Database:ConnectionString"] ?? "";
         if (string.IsNullOrWhiteSpace(_connectionString))
         {
             throw new InvalidOperationException(
                 "Bump:Database:ConnectionString is empty. Set it via config/appsettings.work.json or the Bump__Database__ConnectionString environment variable.");
         }
-        _alertRecipient = alerts.Contact;
         _publicBaseUrl = (config["Bump:Web:BaseUrl"] ?? "").TrimEnd('/');
         _interval = alerts.PollInterval;
     }
@@ -98,7 +95,7 @@ public class AlertWorker : BackgroundService
 
         foreach (var alert in alerts)
         {
-            await _mail.SendAsync(ProblemDigest.Build(_alertRecipient, alert, _publicBaseUrl), ct);
+            await _push.SendAsync(ProblemDigest.Build(alert, _publicBaseUrl), ct);
             await MarkDispatchedAsync(conn, alert.Fingerprint, ct);
             _logger.LogInformation("Alerted on {Fingerprint} ({Type} in {App}/{Env})",
                 alert.Fingerprint, alert.Type, alert.AppHandle, alert.Environment);

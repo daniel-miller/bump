@@ -27,14 +27,4 @@ public class OutageEmailTests
         Assert.Contains("Down for: 41 min", mail.Text);
         Assert.Contains("unsubscribe?token=t", mail.Text);
     }
-
-    [Fact]
-    public void Contact_email_says_the_service_is_back()
-    {
-        var mail = OutageRecovered.Build("ops@example.com", "CMDS v5 API", "CMDS v5 API - unreachable",
-            "2026-10-22 10:00:00Z", "2026-10-22 10:41:00Z", "41 min", "Resolved automatically.");
-        Assert.Equal("[Bump] Recovered: CMDS v5 API - unreachable", mail.Subject);
-        Assert.StartsWith("CMDS v5 API is responding again", mail.Text);
-        Assert.Contains("Resolved automatically.", mail.Text);
-    }
 }

@@ -65,8 +65,8 @@ public sealed class AlertsSettings
     /// <summary>Seconds between digest polls. Health turns unhealthy after 3x this without a tick.</summary>
     public int PollSeconds { get; set; } = 300;
 
-    /// <summary>Recipient of alert-digest and outage emails.</summary>
-    public string Contact { get; set; } = "";
+    /// <summary>Where problem digests and the alert contact's outage alerts are pushed.</summary>
+    public Push.PushoverOptions Pushover { get; set; } = new();
 
     public TimeSpan PollInterval => TimeSpan.FromSeconds(PollSeconds);
 }

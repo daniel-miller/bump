@@ -1,13 +1,14 @@
-/* bump: blue. */
+/* bump: indigo, the single accent. Matches the base defaults, stated here so every app reads
+   its accent from its own palette file. */
 
 @theme static {
-  --color-primary: #3b73ff;
-  --color-primary-foreground: #ffffff;
-  --color-link: #3b73ff;
+  --color-primary: oklch(0.47 0.22 273);
+  --color-primary-foreground: oklch(0.985 0 0);
+  --color-link: oklch(0.47 0.22 273);
 }
 
 .dark {
-  --color-primary: #3b73ff;
-  --color-primary-foreground: #ffffff;
-  --color-link: oklch(0.72 0.16 262);
+  --color-primary: oklch(0.62 0.2 273);
+  --color-primary-foreground: oklch(0.985 0 0);
+  --color-link: oklch(0.72 0.16 269);
 }

@@ -120,7 +120,7 @@ export function ProblemsPage() {
       )}
 
       {data.length > 0 && (
-        <div className="flex items-center justify-between gap-3 border-b pb-2">
+        <div className="border-border flex items-center justify-between gap-3 border-b pb-2">
           <label className="flex cursor-pointer items-center gap-2 text-sm select-none">
             <Checkbox
               checked={allSelected ? true : selectedKeys.length > 0 ? "indeterminate" : false}

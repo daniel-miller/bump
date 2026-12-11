@@ -59,8 +59,8 @@ interface ProblemRecord {
 
 function Row({ label, value, mono }: { label: string; value: React.ReactNode; mono?: boolean }) {
   return (
-    <div className="grid grid-cols-[10rem_1fr] gap-3 border-b py-1.5 last:border-b-0">
-      <div className="text-muted-foreground pt-0.5 text-xs tracking-wide uppercase">{label}</div>
+    <div className="border-border grid grid-cols-[10rem_1fr] gap-3 border-b py-1.5 last:border-b-0">
+      <div className="text-muted-foreground text-sm">{label}</div>
       <div className={mono ? "font-mono text-sm break-all" : "text-sm"}>
         {value ?? <span className="text-muted-foreground italic">none</span>}
       </div>
@@ -73,8 +73,8 @@ type ContextPart = { text: string | null | undefined; mono?: boolean; muted?: bo
 function ContextRow({ label, parts }: { label: string; parts: ContextPart[] }) {
   const visible = parts.filter((p) => p.text != null && p.text !== "");
   return (
-    <div className="grid grid-cols-[10rem_1fr] gap-3 border-b py-1.5 last:border-b-0">
-      <div className="text-muted-foreground pt-0.5 text-xs tracking-wide uppercase">{label}</div>
+    <div className="border-border grid grid-cols-[10rem_1fr] gap-3 border-b py-1.5 last:border-b-0">
+      <div className="text-muted-foreground text-sm">{label}</div>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm">
         {visible.length === 0 && <span className="text-muted-foreground italic">none</span>}
         {visible.map((p, i) => (
@@ -99,9 +99,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return (
     <Card>
       <CardContent className="space-y-1 p-4">
-        <h2 className="text-muted-foreground mb-2 text-sm font-semibold tracking-wide uppercase">
-          {title}
-        </h2>
+        <h2 className="lm-eyebrow mb-2">{title}</h2>
         {children}
       </CardContent>
     </Card>
@@ -111,9 +109,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function ExceptionBlock({ ex, depth = 0 }: { ex: ExceptionInfo; depth?: number }) {
   return (
     <div className={depth > 0 ? "border-muted mt-3 border-l-2 pl-3" : ""}>
-      <div className="text-muted-foreground text-xs tracking-wide uppercase">
-        {depth === 0 ? "Outer" : `Inner #${depth}`}
-      </div>
+      <div className="lm-eyebrow">{depth === 0 ? "Outer" : `Inner #${depth}`}</div>
       <div className="font-mono text-sm font-medium">{ex.type ?? "(unknown type)"}</div>
       {ex.value && <div className="mt-1 text-sm">{ex.value}</div>}
       {ex.stackTrace && (

@@ -488,15 +488,15 @@ export function ServiceDetailPage() {
             <div style={{ width: "100%", height: 240 }}>
               <ResponsiveContainer>
                 <LineChart data={ts.points}>
-                  <XAxis dataKey="day" stroke="#888" />
-                  <YAxis stroke="#888" />
+                  <XAxis dataKey="day" stroke="var(--color-muted-foreground)" />
+                  <YAxis stroke="var(--color-muted-foreground)" />
                   <Tooltip
                     contentStyle={{
                       background: "var(--color-card)",
                       border: "1px solid var(--color-border)",
                     }}
                   />
-                  <ReferenceLine y={1000} stroke="#facc15" strokeDasharray="3 3" />
+                  <ReferenceLine y={1000} stroke="var(--color-warning)" strokeDasharray="3 3" />
                   <Line
                     type="monotone"
                     dataKey="latencyMs"

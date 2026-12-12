@@ -4,7 +4,7 @@ namespace Bump.Api.Migrations;
 
 /// <summary>
 /// Applies db/migrations/*.sql files in lexicographic order, recording each by filename
-/// in <c>_migration_history</c>. Each file runs in its own transaction. Files
+/// in <c>migration</c>. Each file runs in its own transaction. Files
 /// must be idempotent (CREATE ... IF NOT EXISTS) so this is safe to re-run
 /// against an existing database.
 ///
@@ -61,7 +61,7 @@ public sealed class Migrator
                 await cmd.ExecuteNonQueryAsync(ct);
             }
             await using (var record = new NpgsqlCommand(
-                "INSERT INTO _migration_history(name, applied_at) VALUES (@n, now())", conn, tx))
+                "INSERT INTO migration(filename, applied_at) VALUES (@n, now())", conn, tx))
             {
                 record.Parameters.AddWithValue("n", name);
                 await record.ExecuteNonQueryAsync(ct);
@@ -72,9 +72,28 @@ public sealed class Migrator
 
     private async Task EnsureHistoryTableAsync(CancellationToken ct)
     {
+        // The table was _migration_history(name, applied_at) until 2026-12, when it
+        // took the name hub uses. The runner needs the table before it can apply
+        // any file, so the rename happens here and not in a migration file. A
+        // database that already has the new table is left alone.
         const string sql = @"
-            CREATE TABLE IF NOT EXISTS _migration_history (
-                name        text        PRIMARY KEY,
+            DO $$
+            BEGIN
+                IF to_regclass('public._migration_history') IS NOT NULL
+                   AND to_regclass('public.migration') IS NULL THEN
+                    ALTER TABLE public._migration_history RENAME TO migration;
+                    ALTER TABLE public.migration RENAME COLUMN name TO filename;
+                    IF EXISTS (SELECT 1 FROM pg_constraint
+                                WHERE conrelid = 'public.migration'::regclass
+                                  AND conname = '_migration_history_pkey') THEN
+                        ALTER TABLE public.migration
+                            RENAME CONSTRAINT _migration_history_pkey TO pk_migration;
+                    END IF;
+                END IF;
+            END
+            $$;
+            CREATE TABLE IF NOT EXISTS migration (
+                filename    text        CONSTRAINT pk_migration PRIMARY KEY,
                 applied_at  timestamptz NOT NULL DEFAULT now()
             );";
         await using var cmd = _dataSource.CreateCommand(sql);
@@ -84,7 +103,7 @@ public sealed class Migrator
     private async Task<HashSet<string>> LoadAppliedAsync(CancellationToken ct)
     {
         var applied = new HashSet<string>(StringComparer.Ordinal);
-        await using var cmd = _dataSource.CreateCommand("SELECT name FROM _migration_history");
+        await using var cmd = _dataSource.CreateCommand("SELECT filename FROM migration");
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
         {

@@ -63,7 +63,7 @@ function Invoke-Migration {
     $body = Get-Content $File -Raw
     $combined = @"
 $body
-INSERT INTO _migration_history(name, applied_at) VALUES ('$escaped', now());
+INSERT INTO migration(filename, applied_at) VALUES ('$escaped', now());
 "@
     $combined | psql @baseArgs '-d' $DbName '--single-transaction' '-f' '-'
     if ($LASTEXITCODE -ne 0) { throw "psql failed: $name" }
@@ -75,10 +75,10 @@ Invoke-PsqlCommand -DbName postgres -Sql "DROP DATABASE IF EXISTS $Database WITH
 Write-Host "Creating database '$Database'..." -ForegroundColor Cyan
 Invoke-PsqlCommand -DbName postgres -Sql "CREATE DATABASE $Database;"
 
-Write-Host "Creating _migration_history..." -ForegroundColor Cyan
+Write-Host "Creating migration..." -ForegroundColor Cyan
 Invoke-PsqlCommand -DbName $Database -Sql @"
-CREATE TABLE IF NOT EXISTS _migration_history (
-    name       text        PRIMARY KEY,
+CREATE TABLE IF NOT EXISTS migration (
+    filename   text        CONSTRAINT pk_migration PRIMARY KEY,
     applied_at timestamptz NOT NULL DEFAULT now()
 );
 "@

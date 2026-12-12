@@ -99,7 +99,7 @@ public sealed class OwnersController : ControllerBase
         }
         catch (Npgsql.PostgresException ex) when (ex.SqlState == "23505")
         {
-            var what = ex.ConstraintName == "ix_owner_host" ? "Host" : "Handle";
+            var what = ex.ConstraintName == "ux_owner_host" ? "Host" : "Handle";
             return JsonResults.Conflict($"{what} already exists").AsAction();
         }
         if (req.ServiceIds is not null)

@@ -24,7 +24,7 @@ public sealed class UserRecoveryCodeRepository(NpgsqlDataSource dataSource)
         foreach (var hash in codeHashes)
         {
             await conn.ExecuteAsync(
-                "INSERT INTO account_recovery (account_id, recovery_hash) VALUES (@Id, @Hash)",
+                "INSERT INTO account_recovery (account_id, account_recovery_hash) VALUES (@Id, @Hash)",
                 new { Id = userId, Hash = hash }, tx);
         }
         await tx.CommitAsync(ct);
@@ -36,10 +36,10 @@ public sealed class UserRecoveryCodeRepository(NpgsqlDataSource dataSource)
         var rows = await conn.ExecuteAsync(
             """
             UPDATE account_recovery
-               SET used_at = now()
+               SET account_recovery_used_at = now()
              WHERE account_id = @Id
-               AND recovery_hash = @Hash
-               AND used_at IS NULL
+               AND account_recovery_hash = @Hash
+               AND account_recovery_used_at IS NULL
             """,
             new { Id = userId, Hash = codeHash });
         return rows > 0;

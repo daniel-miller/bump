@@ -23,7 +23,7 @@ public sealed class IdempotencySweep : BackgroundService
         {
             try
             {
-                await using var cmd = _dataSource.CreateCommand("DELETE FROM idempotency WHERE expires_at < now()");
+                await using var cmd = _dataSource.CreateCommand("DELETE FROM idempotency WHERE idempotency_expires_at < now()");
                 await cmd.ExecuteNonQueryAsync(stoppingToken);
             }
             catch (Exception ex)

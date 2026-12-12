@@ -21,13 +21,13 @@ public sealed class OwnerRepository(NpgsqlDataSource dataSource)
     private const string Cols = """
         SELECT owner_key         AS OwnerId,
                owner_number      AS OwnerNumber,
-               owner_handle        AS OwnerHandle,
+               owner_handle      AS OwnerHandle,
                owner_name        AS OwnerName,
                owner_description AS OwnerDescription,
                owner_host        AS OwnerHost,
                owner_theme::text AS OwnerTheme,
-               created_at        AS CreatedAt,
-               updated_at        AS UpdatedAt
+               owner_created_at  AS CreatedAt,
+               owner_updated_at  AS UpdatedAt
           FROM owner
         """;
 
@@ -68,13 +68,13 @@ public sealed class OwnerRepository(NpgsqlDataSource dataSource)
             INSERT INTO owner (owner_handle, owner_name) VALUES (@S, @N)
             RETURNING owner_key         AS OwnerId,
                       owner_number      AS OwnerNumber,
-                      owner_handle        AS OwnerHandle,
+                      owner_handle      AS OwnerHandle,
                       owner_name        AS OwnerName,
                       owner_description AS OwnerDescription,
                       owner_host        AS OwnerHost,
                       owner_theme::text AS OwnerTheme,
-                      created_at        AS CreatedAt,
-                      updated_at        AS UpdatedAt
+                      owner_created_at  AS CreatedAt,
+                      owner_updated_at  AS UpdatedAt
             """,
             new { S = handle.ToLowerInvariant(), N = name });
     }
@@ -83,7 +83,7 @@ public sealed class OwnerRepository(NpgsqlDataSource dataSource)
     {
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         await conn.ExecuteAsync(
-            "UPDATE owner SET owner_handle = @S, owner_name = @N, owner_host = @H, updated_at = now() WHERE owner_key = @I",
+            "UPDATE owner SET owner_handle = @S, owner_name = @N, owner_host = @H, owner_updated_at = now() WHERE owner_key = @I",
             new { I = id, S = handle.ToLowerInvariant(), N = name, H = host?.ToLowerInvariant() });
     }
 
@@ -91,7 +91,7 @@ public sealed class OwnerRepository(NpgsqlDataSource dataSource)
     {
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         await conn.ExecuteAsync(
-            "UPDATE owner SET owner_theme = @T::jsonb, updated_at = now() WHERE owner_key = @I",
+            "UPDATE owner SET owner_theme = @T::jsonb, owner_updated_at = now() WHERE owner_key = @I",
             new { I = id, T = themeJson });
     }
 

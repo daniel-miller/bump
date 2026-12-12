@@ -60,13 +60,13 @@ public class AlertWorker : BackgroundService
                    a.app_name,
                    p.problem_type,
                    p.problem_title,
-                   COUNT(*) AS occurrences,
-                   MAX(p.reported_at) AS last_seen,
-                   MAX(p.problem_key) AS latest_key
+                   COUNT(*)                   AS occurrences,
+                   MAX(p.problem_reported_at) AS last_seen,
+                   MAX(p.problem_key)         AS latest_key
             FROM problem p
             JOIN app         a ON a.app_key         = p.app_key
             JOIN environment e ON e.environment_key = p.environment_key
-            WHERE p.dispatched_at IS NULL
+            WHERE p.problem_dispatched_at IS NULL
             GROUP BY p.problem_fingerprint, e.environment_handle, e.environment_name, a.app_handle, a.app_name, p.problem_type, p.problem_title
             """;
 
@@ -106,8 +106,8 @@ public class AlertWorker : BackgroundService
     {
         const string sql = """
             UPDATE problem
-            SET dispatched_at = now()
-            WHERE problem_fingerprint = @fingerprint AND dispatched_at IS NULL
+            SET problem_dispatched_at = now()
+            WHERE problem_fingerprint = @fingerprint AND problem_dispatched_at IS NULL
             """;
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("fingerprint", fingerprint);

@@ -18,13 +18,13 @@ public sealed class Subscriber
 public sealed class SubscriberRepository(NpgsqlDataSource dataSource)
 {
     private const string Cols = """
-        SELECT subscriber_key    AS SubscriberId,
-               owner_key         AS OwnerId,
-               subscriber_email  AS SubscriberEmail,
-               confirm_token     AS ConfirmToken,
-               unsubscribe_token AS UnsubscribeToken,
-               confirmed_at      AS ConfirmedAt,
-               created_at        AS CreatedAt
+        SELECT subscriber_key               AS SubscriberId,
+               owner_key                    AS OwnerId,
+               subscriber_email             AS SubscriberEmail,
+               subscriber_confirm_token     AS ConfirmToken,
+               subscriber_unsubscribe_token AS UnsubscribeToken,
+               subscriber_confirmed_at      AS ConfirmedAt,
+               subscriber_created_at        AS CreatedAt
           FROM subscriber
         """;
 
@@ -68,16 +68,16 @@ public sealed class SubscriberRepository(NpgsqlDataSource dataSource)
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         return await conn.QuerySingleOrDefaultAsync<Subscriber>(
             """
-            INSERT INTO subscriber (owner_key, subscriber_email, confirm_token, unsubscribe_token)
+            INSERT INTO subscriber (owner_key, subscriber_email, subscriber_confirm_token, subscriber_unsubscribe_token)
             VALUES (@B, @E, @C, @U)
             ON CONFLICT (owner_key, lower(subscriber_email)) DO NOTHING
-            RETURNING subscriber_key    AS SubscriberId,
-                      owner_key         AS OwnerId,
-                      subscriber_email  AS SubscriberEmail,
-                      confirm_token     AS ConfirmToken,
-                      unsubscribe_token AS UnsubscribeToken,
-                      confirmed_at      AS ConfirmedAt,
-                      created_at        AS CreatedAt
+            RETURNING subscriber_key               AS SubscriberId,
+                      owner_key                    AS OwnerId,
+                      subscriber_email             AS SubscriberEmail,
+                      subscriber_confirm_token     AS ConfirmToken,
+                      subscriber_unsubscribe_token AS UnsubscribeToken,
+                      subscriber_confirmed_at      AS ConfirmedAt,
+                      subscriber_created_at        AS CreatedAt
             """,
             new { B = ownerId, E = email, C = confirmHash, U = unsubRaw });
     }
@@ -87,15 +87,15 @@ public sealed class SubscriberRepository(NpgsqlDataSource dataSource)
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         return await conn.QuerySingleOrDefaultAsync<Subscriber>(
             """
-            UPDATE subscriber SET confirmed_at = now()
-             WHERE confirm_token = @H AND confirmed_at IS NULL
-            RETURNING subscriber_key    AS SubscriberId,
-                      owner_key         AS OwnerId,
-                      subscriber_email  AS SubscriberEmail,
-                      confirm_token     AS ConfirmToken,
-                      unsubscribe_token AS UnsubscribeToken,
-                      confirmed_at      AS ConfirmedAt,
-                      created_at        AS CreatedAt
+            UPDATE subscriber SET subscriber_confirmed_at = now()
+             WHERE subscriber_confirm_token = @H AND subscriber_confirmed_at IS NULL
+            RETURNING subscriber_key               AS SubscriberId,
+                      owner_key                    AS OwnerId,
+                      subscriber_email             AS SubscriberEmail,
+                      subscriber_confirm_token     AS ConfirmToken,
+                      subscriber_unsubscribe_token AS UnsubscribeToken,
+                      subscriber_confirmed_at      AS ConfirmedAt,
+                      subscriber_created_at        AS CreatedAt
             """,
             new { H = confirmHash });
     }
@@ -104,19 +104,19 @@ public sealed class SubscriberRepository(NpgsqlDataSource dataSource)
     {
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         var rows = await conn.ExecuteAsync(
-            "DELETE FROM subscriber WHERE unsubscribe_token = @U",
+            "DELETE FROM subscriber WHERE subscriber_unsubscribe_token = @U",
             new { U = unsubRaw });
         return rows > 0;
     }
 
     private const string Returning = """
-        RETURNING subscriber_key    AS SubscriberId,
-                  owner_key         AS OwnerId,
-                  subscriber_email  AS SubscriberEmail,
-                  confirm_token     AS ConfirmToken,
-                  unsubscribe_token AS UnsubscribeToken,
-                  confirmed_at      AS ConfirmedAt,
-                  created_at        AS CreatedAt
+        RETURNING subscriber_key               AS SubscriberId,
+                  owner_key                    AS OwnerId,
+                  subscriber_email             AS SubscriberEmail,
+                  subscriber_confirm_token     AS ConfirmToken,
+                  subscriber_unsubscribe_token AS UnsubscribeToken,
+                  subscriber_confirmed_at      AS ConfirmedAt,
+                  subscriber_created_at        AS CreatedAt
         """;
 
     public async Task<Subscriber?> GetAsync(int subscriberId, int ownerId, CancellationToken ct = default)
@@ -138,11 +138,11 @@ public sealed class SubscriberRepository(NpgsqlDataSource dataSource)
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         return await conn.QuerySingleOrDefaultAsync<Subscriber>(
             $"""
-            INSERT INTO subscriber (owner_key, subscriber_email, confirm_token, unsubscribe_token, confirmed_at)
+            INSERT INTO subscriber (owner_key, subscriber_email, subscriber_confirm_token, subscriber_unsubscribe_token, subscriber_confirmed_at)
             VALUES (@B, @E, @C, @U, now())
             ON CONFLICT (owner_key, lower(subscriber_email)) DO UPDATE
-               SET confirmed_at = now()
-             WHERE subscriber.confirmed_at IS NULL
+               SET subscriber_confirmed_at = now()
+             WHERE subscriber.subscriber_confirmed_at IS NULL
             {Returning}
             """,
             new { B = ownerId, E = email, C = confirmHash, U = unsubRaw });
@@ -161,8 +161,8 @@ public sealed class SubscriberRepository(NpgsqlDataSource dataSource)
             $"""
             UPDATE subscriber
                SET subscriber_email  = @E,
-                   unsubscribe_token = @U,
-                   confirmed_at      = COALESCE(confirmed_at, now())
+                   subscriber_unsubscribe_token = @U,
+                   subscriber_confirmed_at      = COALESCE(subscriber_confirmed_at, now())
              WHERE subscriber_key = @I AND owner_key = @B
             {Returning}
             """,
@@ -173,7 +173,7 @@ public sealed class SubscriberRepository(NpgsqlDataSource dataSource)
     {
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         var rows = await conn.QueryAsync<Subscriber>(
-            Cols + " WHERE owner_key = @B AND confirmed_at IS NOT NULL ORDER BY created_at",
+            Cols + " WHERE owner_key = @B AND subscriber_confirmed_at IS NOT NULL ORDER BY subscriber_created_at",
             new { B = ownerId });
         return rows.AsList();
     }
@@ -182,7 +182,7 @@ public sealed class SubscriberRepository(NpgsqlDataSource dataSource)
     {
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         var rows = await conn.QueryAsync<Subscriber>(
-            Cols + " WHERE owner_key = @B ORDER BY created_at", new { B = ownerId });
+            Cols + " WHERE owner_key = @B ORDER BY subscriber_created_at", new { B = ownerId });
         return rows.AsList();
     }
 
@@ -207,7 +207,7 @@ public sealed class SubscriberRepository(NpgsqlDataSource dataSource)
     {
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         await conn.ExecuteAsync(
-            "DELETE FROM subscriber WHERE confirmed_at IS NULL AND created_at < now() - (@D || ' seconds')::interval",
+            "DELETE FROM subscriber WHERE subscriber_confirmed_at IS NULL AND subscriber_created_at < now() - (@D || ' seconds')::interval",
             new { D = (int)olderThan.TotalSeconds });
     }
 }

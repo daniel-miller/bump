@@ -52,7 +52,7 @@ public sealed class TimezoneResolver : ITimezoneResolver
 
         await using var conn = await _dataSource.OpenConnectionAsync(ct);
         var tz = await conn.QuerySingleOrDefaultAsync<string?>(
-            "SELECT account_timezone FROM account ORDER BY created_at LIMIT 1");
+            "SELECT account_timezone FROM account ORDER BY account_created_at LIMIT 1");
         tz ??= "UTC";
         _cache.Set(CacheKey, tz, CacheTtl);
         return tz;

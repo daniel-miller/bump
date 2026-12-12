@@ -19,7 +19,7 @@ public sealed class PasswordResetTokenRepository(NpgsqlDataSource dataSource)
     {
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         await conn.ExecuteAsync(
-            "INSERT INTO account_password_change (account_id, change_hash, expires_at) VALUES (@Id, @Hash, @Exp)",
+            "INSERT INTO account_password_change (account_id, account_password_change_hash, account_password_change_expires_at) VALUES (@Id, @Hash, @Exp)",
             new { Id = userId, Hash = tokenHash, Exp = expiresAt });
     }
 
@@ -29,16 +29,16 @@ public sealed class PasswordResetTokenRepository(NpgsqlDataSource dataSource)
         return await conn.QuerySingleOrDefaultAsync<PasswordResetToken>(
             """
             UPDATE account_password_change
-               SET used_at = now()
-             WHERE change_hash = @Hash
-               AND used_at IS NULL
-               AND expires_at > now()
-            RETURNING change_key AS TokenId,
-                      account_id    AS UserId,
-                      change_hash AS TokenHash,
-                      expires_at AS ExpiresAt,
-                      used_at    AS UsedAt,
-                      created_at AS CreatedAt
+               SET account_password_change_used_at = now()
+             WHERE account_password_change_hash = @Hash
+               AND account_password_change_used_at IS NULL
+               AND account_password_change_expires_at > now()
+            RETURNING account_password_change_key        AS TokenId,
+                      account_id                         AS UserId,
+                      account_password_change_hash       AS TokenHash,
+                      account_password_change_expires_at AS ExpiresAt,
+                      account_password_change_used_at    AS UsedAt,
+                      account_password_change_created_at AS CreatedAt
             """,
             new { Hash = tokenHash });
     }

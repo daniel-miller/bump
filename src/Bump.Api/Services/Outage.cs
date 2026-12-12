@@ -46,18 +46,18 @@ public sealed class OutageUpdate
 public sealed class OutageRepository(NpgsqlDataSource dataSource)
 {
     private const string Cols = """
-        SELECT outage_key       AS OutageId,
-               service_key      AS ServiceId,
-               outage_title     AS OutageTitle,
-               outage_status    AS OutageStatus,
-               outage_region    AS OutageRegion,
-               root_cause       AS RootCause,
-               started_at       AS StartedAt,
-               resolved_at      AS ResolvedAt,
-               auto_created     AS AutoCreated,
-               created_by       AS CreatedBy,
-               created_at       AS CreatedAt,
-               updated_at       AS UpdatedAt
+        SELECT outage_key             AS OutageId,
+               service_key            AS ServiceId,
+               outage_title           AS OutageTitle,
+               outage_status          AS OutageStatus,
+               outage_region          AS OutageRegion,
+               outage_root_cause      AS RootCause,
+               outage_started_at      AS StartedAt,
+               outage_resolved_at     AS ResolvedAt,
+               outage_is_auto_created AS AutoCreated,
+               creator_account_id     AS CreatedBy,
+               outage_created_at      AS CreatedAt,
+               outage_updated_at      AS UpdatedAt
           FROM outage
         """;
 
@@ -72,7 +72,7 @@ public sealed class OutageRepository(NpgsqlDataSource dataSource)
         {
             sql += " WHERE outage_status <> 'resolved'";
         }
-        sql += " ORDER BY started_at DESC LIMIT @Limit OFFSET @Offset";
+        sql += " ORDER BY outage_started_at DESC LIMIT @Limit OFFSET @Offset";
         var rows = await conn.QueryAsync<Outage>(sql, args);
         return rows.AsList();
     }
@@ -83,7 +83,7 @@ public sealed class OutageRepository(NpgsqlDataSource dataSource)
         if (ids.Length == 0) return Array.Empty<Outage>();
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         var rows = await conn.QueryAsync<Outage>(
-            Cols + " WHERE service_key = ANY(@Ids) AND outage_status <> 'resolved' ORDER BY started_at DESC",
+            Cols + " WHERE service_key = ANY(@Ids) AND outage_status <> 'resolved' ORDER BY outage_started_at DESC",
             new { Ids = ids });
         return rows.AsList();
     }
@@ -101,11 +101,11 @@ public sealed class OutageRepository(NpgsqlDataSource dataSource)
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         var rows = await conn.QueryAsync<DayCount>(
             """
-            SELECT (date_trunc('day', started_at AT TIME ZONE @Tz))::date AS Day,
-                   count(*)::int AS Count
+            SELECT (date_trunc('day', outage_started_at AT TIME ZONE @Tz))::date AS Day,
+                   count(*)::int                                                 AS Count
               FROM outage
              WHERE service_key = ANY(@Ids)
-               AND started_at >= (date_trunc('day', (now() AT TIME ZONE @Tz)) AT TIME ZONE @Tz)
+               AND outage_started_at >= (date_trunc('day', (now() AT TIME ZONE @Tz)) AT TIME ZONE @Tz)
                                  - (@Days || ' days')::interval
              GROUP BY 1
             """,
@@ -123,7 +123,7 @@ public sealed class OutageRepository(NpgsqlDataSource dataSource)
     {
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         return await conn.QuerySingleOrDefaultAsync<Outage>(
-            Cols + " WHERE service_key = @M AND outage_status <> 'resolved' ORDER BY started_at DESC LIMIT 1",
+            Cols + " WHERE service_key = @M AND outage_status <> 'resolved' ORDER BY outage_started_at DESC LIMIT 1",
             new { M = serviceId });
     }
 
@@ -132,20 +132,20 @@ public sealed class OutageRepository(NpgsqlDataSource dataSource)
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         return await conn.QuerySingleAsync<Outage>(
             """
-            INSERT INTO outage (service_key, outage_title, outage_region, root_cause, auto_created, created_by)
+            INSERT INTO outage (service_key, outage_title, outage_region, outage_root_cause, outage_is_auto_created, creator_account_id)
             VALUES (@M, @T, @R, @C, @A, @U)
-            RETURNING outage_key       AS OutageId,
-                      service_key      AS ServiceId,
-                      outage_title     AS OutageTitle,
-                      outage_status    AS OutageStatus,
-                      outage_region    AS OutageRegion,
-                      root_cause       AS RootCause,
-                      started_at       AS StartedAt,
-                      resolved_at      AS ResolvedAt,
-                      auto_created     AS AutoCreated,
-                      created_by       AS CreatedBy,
-                      created_at       AS CreatedAt,
-                      updated_at       AS UpdatedAt
+            RETURNING outage_key             AS OutageId,
+                      service_key            AS ServiceId,
+                      outage_title           AS OutageTitle,
+                      outage_status          AS OutageStatus,
+                      outage_region          AS OutageRegion,
+                      outage_root_cause      AS RootCause,
+                      outage_started_at      AS StartedAt,
+                      outage_resolved_at     AS ResolvedAt,
+                      outage_is_auto_created AS AutoCreated,
+                      creator_account_id     AS CreatedBy,
+                      outage_created_at      AS CreatedAt,
+                      outage_updated_at      AS UpdatedAt
             """,
             new { M = serviceId, T = title, R = region, C = rootCause, A = autoCreated, U = createdBy });
     }
@@ -155,7 +155,7 @@ public sealed class OutageRepository(NpgsqlDataSource dataSource)
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         await conn.ExecuteAsync(
             """
-            UPDATE outage SET outage_title = @T, outage_region = @R, root_cause = @C, updated_at = now()
+            UPDATE outage SET outage_title = @T, outage_region = @R, outage_root_cause = @C, outage_updated_at = now()
              WHERE outage_key = @I
             """,
             new { I = id, T = title, R = region, C = rootCause });
@@ -168,15 +168,15 @@ public sealed class OutageRepository(NpgsqlDataSource dataSource)
 
         var u = await conn.QuerySingleAsync<OutageUpdate>(
             """
-            INSERT INTO outage_update (outage_key, update_status, update_message, published, created_by)
+            INSERT INTO outage_update (outage_key, outage_update_status, outage_update_message, outage_update_is_published, creator_account_id)
             VALUES (@I, @S, @M, @P, @U)
-            RETURNING update_key       AS UpdateId,
-                      outage_key       AS OutageId,
-                      update_status    AS StatusAtUpdate,
-                      update_message   AS UpdateMessage,
-                      published        AS Published,
-                      created_by       AS CreatedBy,
-                      created_at       AS CreatedAt
+            RETURNING outage_update_key          AS UpdateId,
+                      outage_key                 AS OutageId,
+                      outage_update_status       AS StatusAtUpdate,
+                      outage_update_message      AS UpdateMessage,
+                      outage_update_is_published AS Published,
+                      creator_account_id         AS CreatedBy,
+                      outage_update_created_at   AS CreatedAt
             """,
             new { I = outageId, S = status, M = message, P = published, U = createdBy }, tx);
 
@@ -185,8 +185,8 @@ public sealed class OutageRepository(NpgsqlDataSource dataSource)
             """
             UPDATE outage
                SET outage_status = @S,
-                   resolved_at = CASE WHEN @S = 'resolved' THEN now() ELSE resolved_at END,
-                   updated_at = now()
+                   outage_resolved_at = CASE WHEN @S = 'resolved' THEN now() ELSE outage_resolved_at END,
+                   outage_updated_at = now()
              WHERE outage_key = @I
             """,
             new { I = outageId, S = status }, tx);
@@ -210,16 +210,16 @@ public sealed class OutageRepository(NpgsqlDataSource dataSource)
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         var rows = await conn.QueryAsync<OutageUpdate>(
             """
-            SELECT update_key       AS UpdateId,
-                   outage_key       AS OutageId,
-                   update_status    AS StatusAtUpdate,
-                   update_message   AS UpdateMessage,
-                   published        AS Published,
-                   created_by       AS CreatedBy,
-                   created_at       AS CreatedAt
+            SELECT outage_update_key          AS UpdateId,
+                   outage_key                 AS OutageId,
+                   outage_update_status       AS StatusAtUpdate,
+                   outage_update_message      AS UpdateMessage,
+                   outage_update_is_published AS Published,
+                   creator_account_id         AS CreatedBy,
+                   outage_update_created_at   AS CreatedAt
               FROM outage_update
              WHERE outage_key = @I
-             ORDER BY created_at
+             ORDER BY outage_update_created_at
             """,
             new { I = outageId });
         return rows.AsList();

@@ -53,5 +53,5 @@ UPDATE owner
            "danger": "#ff5149"
          }
        }'::jsonb,
-       updated_at = now()
+       owner_updated_at = now()
  WHERE lower(owner_host) = 'status.cmds.app';

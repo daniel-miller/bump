@@ -308,7 +308,7 @@ Worker only:
 | Key                                | Purpose                                                                |
 | :--------------------------------- | :--------------------------------------------------------------------- |
 | `Bump:Worker:LogPath`              | Serilog file directory. Defaults to `tmp/logs/worker` when empty.      |
-| `Bump:Worker:Hosting:Urls`         | Health-endpoint listen address. Refuses to start when empty.           |
+| `Bump:Worker:Hosting:Urls`         | Listen address for the worker's `/health` endpoint. Refuses to start when empty. |
 | `Bump:Worker:Alerts:PollSeconds`   | Poll cadence; health turns unhealthy after 3× this without a tick.     |
 | `Bump:Worker:Alerts:Pushover:AppToken` | Token of the application registered for Bump at pushover.net. Secret. |
 | `Bump:Worker:Alerts:Pushover:UserKey`  | Pushover user or delivery-group key that receives outage alerts and problem digests. Secret. |

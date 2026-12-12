@@ -82,9 +82,9 @@ public sealed class AdminAboutController : ControllerBase
         var pgNowDt = await conn.QuerySingleAsync<DateTime>(new CommandDefinition("SELECT now()", cancellationToken: ct));
         var pgNow = new DateTimeOffset(DateTime.SpecifyKind(pgNowDt, DateTimeKind.Utc), TimeSpan.Zero);
         var latest = await conn.QuerySingleOrDefaultAsync<MigrationRow>(new CommandDefinition(
-            "SELECT name AS Name, applied_at AS AppliedAt FROM _migration_history ORDER BY applied_at DESC, name DESC LIMIT 1",
+            "SELECT filename AS Name, applied_at AS AppliedAt FROM migration ORDER BY applied_at DESC, filename DESC LIMIT 1",
             cancellationToken: ct));
-        var migrationCount = await conn.QuerySingleAsync<long>(new CommandDefinition("SELECT count(*) FROM _migration_history", cancellationToken: ct));
+        var migrationCount = await conn.QuerySingleAsync<long>(new CommandDefinition("SELECT count(*) FROM migration", cancellationToken: ct));
 
         var counts = await conn.QuerySingleAsync<RegistryRow>(new CommandDefinition(
             """

@@ -68,17 +68,17 @@ public static class ServiceHandleRules
 public sealed class ServiceRepository(NpgsqlDataSource dataSource)
 {
     private const string Cols = """
-        SELECT s.service_key        AS ServiceId,
-               s.service_handle     AS ServiceHandle,
-               s.service_name       AS ServiceName,
-               s.service_url        AS ServiceUrl,
-               o.owner_handle       AS ServiceOwner,
-               e.environment_handle AS ServiceEnvironment,
-               a.app_handle         AS ServiceApp,
-               s.service_is_paused  AS ServicePaused,
-               s.site_id            AS SiteId,
-               s.service_created_at AS CreatedAt,
-               s.service_updated_at AS UpdatedAt
+        SELECT s.service_key             AS ServiceId,
+               s.service_handle          AS ServiceHandle,
+               s.service_name            AS ServiceName,
+               s.service_url             AS ServiceUrl,
+               o.owner_handle            AS ServiceOwner,
+               e.environment_handle      AS ServiceEnvironment,
+               a.app_handle              AS ServiceApp,
+               s.service_is_paused       AS ServicePaused,
+               s.service_iis_site_number AS SiteId,
+               s.service_created_at      AS CreatedAt,
+               s.service_updated_at      AS UpdatedAt
           FROM service s
           JOIN owner       o ON o.owner_key       = s.owner_key
           JOIN environment e ON e.environment_key = s.environment_key
@@ -134,19 +134,19 @@ public sealed class ServiceRepository(NpgsqlDataSource dataSource)
                     (SELECT app_key         FROM app         WHERE app_handle         = @App)
                 )
                 RETURNING service_key, service_handle, service_name, service_url,
-                          owner_key, environment_key, app_key, service_is_paused, site_id, service_created_at, service_updated_at
+                          owner_key, environment_key, app_key, service_is_paused, service_iis_site_number, service_created_at, service_updated_at
             )
-            SELECT i.service_key        AS ServiceId,
-                   i.service_handle     AS ServiceHandle,
-                   i.service_name       AS ServiceName,
-                   i.service_url        AS ServiceUrl,
-                   o.owner_handle       AS ServiceOwner,
-                   e.environment_handle AS ServiceEnvironment,
-                   a.app_handle         AS ServiceApp,
-                   i.service_is_paused  AS ServicePaused,
-                   i.site_id            AS SiteId,
-                   i.service_created_at AS CreatedAt,
-                   i.service_updated_at AS UpdatedAt
+            SELECT i.service_key             AS ServiceId,
+                   i.service_handle          AS ServiceHandle,
+                   i.service_name            AS ServiceName,
+                   i.service_url             AS ServiceUrl,
+                   o.owner_handle            AS ServiceOwner,
+                   e.environment_handle      AS ServiceEnvironment,
+                   a.app_handle              AS ServiceApp,
+                   i.service_is_paused       AS ServicePaused,
+                   i.service_iis_site_number AS SiteId,
+                   i.service_created_at      AS CreatedAt,
+                   i.service_updated_at      AS UpdatedAt
               FROM ins i
               JOIN owner       o ON o.owner_key       = i.owner_key
               JOIN environment e ON e.environment_key = i.environment_key
@@ -180,7 +180,7 @@ public sealed class ServiceRepository(NpgsqlDataSource dataSource)
                                           OR @Environment = ANY(environment_aliases)
                                        LIMIT 1),
                    app_key         = (SELECT app_key         FROM app         WHERE app_handle         = @App),
-                   site_id         = @SiteId,
+                   service_iis_site_number = @SiteId,
                    service_updated_at = now()
              WHERE service_handle = @Handle
             """, new { Handle = handle, NewHandle = newHandle, Name = name, Url = url, Owner = owner, Environment = environment, App = app, SiteId = siteId });

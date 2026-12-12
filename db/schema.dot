@@ -20,6 +20,7 @@ digraph bump_work_schema {
     app;
     environment;
     idempotency;
+    migration;
     outage;
     outage_update;
     owner;

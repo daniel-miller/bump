@@ -247,6 +247,16 @@ The probe HTTP client in `Bump.Worker` re-resolves DNS on every connection and r
 
 Bump follows [Semantic Versioning 2.0.0](https://semver.org/). The `version/bumps` endpoint applies the SemVer reset rules atomically: bumping `major` resets `minor` and `patch` to `0`; bumping `minor` resets `patch` to `0`.
 
+## Database conventions
+
+The schema follows the naming conventions written for Hub in `cmds-app/docs` (`contributors/conventions/database-schemas.md`): singular tables, every column prefixed with its table's name apart from foreign keys, `pk_`, `fk_`, `ck_`, `ix_` and `ux_` on constraints and indexes, and hand-written migrations named `077_short_description.sql` and recorded in `migration`. The 28 migration files applied before the conventions were adopted keep their hyphenated names.
+
+Three exceptions are deliberate:
+
+- **Integer keys.** Primary keys are `<table>_key`, an integer or bigint, not a `uuid` `<table>_id`. Problem numbers are quoted by people and appear in URLs, and app keys are in the API that build scripts call. Only `account` and `account_session` use a `uuid`, and those are the only keys that end in `_id`.
+- **`service_url` width.** It is `character varying(2048)`, not 254, because a probe URL with a query string can run well past 254.
+- **`migration` columns.** `filename` and `applied_at` carry no table prefix, as in Hub: the table belongs to the migration runner.
+
 ## Hosting
 
 Bump expects to own a hostname, e.g. `https://bump.example.com`. It deploys as two packages on that hostname:

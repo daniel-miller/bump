@@ -43,5 +43,5 @@ UPDATE owner
            "danger": "#ef4444"
          }
        }'::jsonb,
-       updated_at = now()
+       owner_updated_at = now()
  WHERE lower(owner_host) = 'status.openscorm.com';

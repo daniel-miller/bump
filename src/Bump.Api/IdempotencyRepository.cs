@@ -24,16 +24,16 @@ public sealed class IdempotencyRepository(NpgsqlDataSource dataSource)
 
         return await conn.QuerySingleOrDefaultAsync<IdempotencyRecord>(
             """
-            SELECT bearer_token_hash      AS ApiKeyHash,
-                   idempotency_code      AS IdempotencyKey,
-                   request_fingerprint   AS RequestFingerprint,
-                   response_status       AS ResponseStatus,
-                   response_content_type AS ResponseContentType,
-                   response_body         AS ResponseBody
+            SELECT idempotency_bearer_token_hash     AS ApiKeyHash,
+                   idempotency_code                  AS IdempotencyKey,
+                   idempotency_request_fingerprint   AS RequestFingerprint,
+                   idempotency_response_status       AS ResponseStatus,
+                   idempotency_response_content_type AS ResponseContentType,
+                   idempotency_response_body         AS ResponseBody
               FROM idempotency
-             WHERE bearer_token_hash = @ApiKeyHash
+             WHERE idempotency_bearer_token_hash = @ApiKeyHash
                AND idempotency_code  = @IdempotencyKey
-               AND expires_at        > now()
+               AND idempotency_expires_at        > now()
             """,
             new { ApiKeyHash = apiKeyHash, IdempotencyKey = idempotencyKey });
     }
@@ -56,14 +56,14 @@ public sealed class IdempotencyRepository(NpgsqlDataSource dataSource)
         await using var cmd = new NpgsqlCommand(
             """
             INSERT INTO idempotency
-                (bearer_token_hash, idempotency_code, request_fingerprint,
-                 response_status, response_content_type, response_body,
-                 expires_at)
+                (idempotency_bearer_token_hash, idempotency_code, idempotency_request_fingerprint,
+                 idempotency_response_status, idempotency_response_content_type, idempotency_response_body,
+                 idempotency_expires_at)
             VALUES
                 (@bearer_token_hash, @idempotency_code, @request_fingerprint,
                  @response_status, @response_content_type, @response_body,
                  @expires_at)
-            ON CONFLICT (bearer_token_hash, idempotency_code) DO NOTHING
+            ON CONFLICT (idempotency_bearer_token_hash, idempotency_code) DO NOTHING
             """,
             conn);
 

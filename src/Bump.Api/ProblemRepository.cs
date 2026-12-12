@@ -68,8 +68,8 @@ public class ProblemRepository
             INSERT INTO problem
                 (problem_fingerprint, problem_type, problem_title, problem_status, problem_detail,
                  problem_instance, problem_extensions,
-                 app_key, environment_key, app_version,
-                 problem_exception, account_id, account_email)
+                 app_key, environment_key, problem_app_version,
+                 problem_exception, problem_account_id, problem_account_email)
             VALUES
                 (@fingerprint, @type, @title, @status, @detail,
                  @instance, @extensions::jsonb,
@@ -142,31 +142,31 @@ public class ProblemRepository
 
         if (filter.After != null)
         {
-            conditions.Add("p.reported_at > @after");
+            conditions.Add("p.problem_reported_at > @after");
             parameters.Add(new NpgsqlParameter("after", NpgsqlDbType.TimestampTz) { Value = filter.After });
         }
 
         if (filter.Before != null)
         {
-            conditions.Add("p.reported_at < @before");
+            conditions.Add("p.problem_reported_at < @before");
             parameters.Add(new NpgsqlParameter("before", NpgsqlDbType.TimestampTz) { Value = filter.Before });
         }
 
         if (filter.Since != null)
         {
-            conditions.Add("p.reported_at >= @since");
+            conditions.Add("p.problem_reported_at >= @since");
             parameters.Add(new NpgsqlParameter("since", NpgsqlDbType.TimestampTz) { Value = filter.Since });
         }
 
         if (filter.Until != null)
         {
-            conditions.Add("p.reported_at <= @until");
+            conditions.Add("p.problem_reported_at <= @until");
             parameters.Add(new NpgsqlParameter("until", NpgsqlDbType.TimestampTz) { Value = filter.Until });
         }
 
         if (!filter.IncludeResolved)
         {
-            conditions.Add("p.resolved_at IS NULL");
+            conditions.Add("p.problem_resolved_at IS NULL");
         }
 
         var where = conditions.Count > 0
@@ -179,7 +179,7 @@ public class ProblemRepository
             JOIN app         a ON a.app_key         = p.app_key
             JOIN environment e ON e.environment_key = p.environment_key
             {where}
-            ORDER BY p.reported_at DESC
+            ORDER BY p.problem_reported_at DESC
             LIMIT @limit OFFSET @offset
             """;
 
@@ -203,14 +203,14 @@ public class ProblemRepository
     }
 
     private const string SelectColumns = """
-        p.problem_key, p.problem_fingerprint, p.reported_at, p.dispatched_at, p.resolved_at,
+        p.problem_key, p.problem_fingerprint, p.problem_reported_at, p.problem_dispatched_at, p.problem_resolved_at,
         p.problem_type, p.problem_title, p.problem_status, p.problem_detail,
         p.problem_instance, p.problem_extensions::text,
         e.environment_handle, e.environment_name, e.environment_description,
-        a.app_handle, a.app_name, a.version_major, a.version_minor, a.version_patch,
+        a.app_handle, a.app_name, a.app_version_major, a.app_version_minor, a.app_version_patch,
         p.problem_exception::text,
-        p.account_id, p.account_email,
-        p.app_version
+        p.problem_account_id, p.problem_account_email,
+        p.problem_app_version
         """;
 
     private static ProblemReportRecord Hydrate(Npgsql.NpgsqlDataReader reader) =>
@@ -265,7 +265,7 @@ public class ProblemRepository
 
     public async Task<bool> SetResolvedAsync(long problemKey, bool resolved)
     {
-        const string sql = "UPDATE problem SET resolved_at = @ts WHERE problem_key = @key";
+        const string sql = "UPDATE problem SET problem_resolved_at = @ts WHERE problem_key = @key";
 
         await using var conn = await _dataSource.OpenConnectionAsync();
         await using var cmd = new NpgsqlCommand(sql, conn);
@@ -330,10 +330,10 @@ public class ProblemRepository
     public async Task<IReadOnlyList<DayCount>> CountByDayAsync(int days, string ianaTz, CancellationToken ct = default)
     {
         const string sql = """
-            SELECT date_trunc('day', reported_at AT TIME ZONE @tz)::date AS day,
-                   count(*)::int                                         AS cnt
+            SELECT date_trunc('day', problem_reported_at AT TIME ZONE @tz)::date AS day,
+                   count(*)::int                                                 AS cnt
               FROM problem
-             WHERE reported_at >= (date_trunc('day', (now() AT TIME ZONE @tz)) AT TIME ZONE @tz)
+             WHERE problem_reported_at >= (date_trunc('day', (now() AT TIME ZONE @tz)) AT TIME ZONE @tz)
                                   - make_interval(days => @days)
              GROUP BY 1
              ORDER BY 1
@@ -362,11 +362,11 @@ public class ProblemRepository
     public async Task<ActiveCounts> CountAllActiveAsync(TimeSpan window, CancellationToken ct = default)
     {
         const string sql = """
-            SELECT count(*)::int                              AS total,
-                   count(DISTINCT problem_fingerprint)::int   AS distinct_fp
+            SELECT count(*)::int                            AS total,
+                   count(DISTINCT problem_fingerprint)::int AS distinct_fp
               FROM problem
-             WHERE reported_at >= now() - @window
-               AND resolved_at IS NULL
+             WHERE problem_reported_at >= now() - @window
+               AND problem_resolved_at IS NULL
             """;
 
         await using var conn = await _dataSource.OpenConnectionAsync(ct);
@@ -390,16 +390,16 @@ public class ProblemRepository
         // problem once per service, so four Vesper services read four times
         // the reports.
         const string sql = """
-            SELECT count(*)::int                                AS total,
-                   count(DISTINCT p.problem_fingerprint)::int   AS distinct_fp
+            SELECT count(*)::int                              AS total,
+                   count(DISTINCT p.problem_fingerprint)::int AS distinct_fp
               FROM problem p
              WHERE EXISTS (SELECT 1
                              FROM service s
                             WHERE s.service_key     = ANY(@ids)
                               AND s.app_key         = p.app_key
                               AND s.environment_key = p.environment_key)
-               AND p.reported_at >= now() - @window
-               AND p.resolved_at IS NULL
+               AND p.problem_reported_at >= now() - @window
+               AND p.problem_resolved_at IS NULL
             """;
 
         await using var conn = await _dataSource.OpenConnectionAsync(ct);

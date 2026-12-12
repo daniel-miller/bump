@@ -24,20 +24,20 @@ public sealed class AppUser
 public sealed class AppUserRepository(NpgsqlDataSource dataSource)
 {
     private const string SelectColumns = """
-        SELECT account_id            AS UserId,
-               account_email         AS UserEmail,
-               account_full_name     AS UserFullName,
-               account_timezone      AS UserTimezone,
-               password_hash      AS PasswordHash,
-               password_salt      AS PasswordSalt,
-               password_alg       AS PasswordAlg,
-               totp_secret        AS TotpSecret,
-               totp_enabled       AS TotpEnabled,
-               account_roles         AS Roles,
-               failed_login_count AS FailedLoginCount,
-               locked_until       AS LockedUntil,
-               created_at         AS CreatedAt,
-               updated_at         AS UpdatedAt
+        SELECT account_id                 AS UserId,
+               account_email              AS UserEmail,
+               account_full_name          AS UserFullName,
+               account_timezone           AS UserTimezone,
+               account_password_hash      AS PasswordHash,
+               account_password_salt      AS PasswordSalt,
+               account_password_alg       AS PasswordAlg,
+               account_totp_secret        AS TotpSecret,
+               account_has_totp           AS TotpEnabled,
+               account_roles              AS Roles,
+               account_failed_login_count AS FailedLoginCount,
+               account_lock_expires_at    AS LockedUntil,
+               account_created_at         AS CreatedAt,
+               account_updated_at         AS UpdatedAt
           FROM account
         """;
 
@@ -62,22 +62,22 @@ public sealed class AppUserRepository(NpgsqlDataSource dataSource)
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         return await conn.QuerySingleAsync<AppUser>(
             """
-            INSERT INTO account (account_email, account_full_name, password_hash, password_salt)
+            INSERT INTO account (account_email, account_full_name, account_password_hash, account_password_salt)
             VALUES (@Email, @FullName, @Hash, @Salt)
-            RETURNING account_id            AS UserId,
-                      account_email         AS UserEmail,
-                      account_full_name     AS UserFullName,
-                      account_timezone      AS UserTimezone,
-                      password_hash      AS PasswordHash,
-                      password_salt      AS PasswordSalt,
-                      password_alg       AS PasswordAlg,
-                      totp_secret        AS TotpSecret,
-                      totp_enabled       AS TotpEnabled,
-                      account_roles         AS Roles,
-                      failed_login_count AS FailedLoginCount,
-                      locked_until       AS LockedUntil,
-                      created_at         AS CreatedAt,
-                      updated_at         AS UpdatedAt
+            RETURNING account_id                 AS UserId,
+                      account_email              AS UserEmail,
+                      account_full_name          AS UserFullName,
+                      account_timezone           AS UserTimezone,
+                      account_password_hash      AS PasswordHash,
+                      account_password_salt      AS PasswordSalt,
+                      account_password_alg       AS PasswordAlg,
+                      account_totp_secret        AS TotpSecret,
+                      account_has_totp           AS TotpEnabled,
+                      account_roles              AS Roles,
+                      account_failed_login_count AS FailedLoginCount,
+                      account_lock_expires_at    AS LockedUntil,
+                      account_created_at         AS CreatedAt,
+                      account_updated_at         AS UpdatedAt
             """,
             new { Email = email, FullName = fullName, Hash = hash, Salt = salt });
     }
@@ -90,7 +90,7 @@ public sealed class AppUserRepository(NpgsqlDataSource dataSource)
             UPDATE account
                SET account_full_name = @FullName,
                    account_timezone  = @Timezone,
-                   updated_at     = now()
+                   account_updated_at     = now()
              WHERE account_id        = @Id
             """,
             new { Id = userId, FullName = fullName, Timezone = timezone });
@@ -103,7 +103,7 @@ public sealed class AppUserRepository(NpgsqlDataSource dataSource)
             """
             UPDATE account
                SET account_email = @Email,
-                   updated_at = now()
+                   account_updated_at = now()
              WHERE account_id    = @Id
             """,
             new { Id = userId, Email = email });
@@ -114,7 +114,7 @@ public sealed class AppUserRepository(NpgsqlDataSource dataSource)
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         await conn.ExecuteAsync(
             """
-            UPDATE account SET password_hash = @Hash, password_salt = @Salt, updated_at = now()
+            UPDATE account SET account_password_hash = @Hash, account_password_salt = @Salt, account_updated_at = now()
              WHERE account_id = @Id
             """,
             new { Id = userId, Hash = hash, Salt = salt });
@@ -125,7 +125,7 @@ public sealed class AppUserRepository(NpgsqlDataSource dataSource)
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         await conn.ExecuteAsync(
             """
-            UPDATE account SET totp_secret = @Secret, totp_enabled = @Enabled, updated_at = now()
+            UPDATE account SET account_totp_secret = @Secret, account_has_totp = @Enabled, account_updated_at = now()
              WHERE account_id = @Id
             """,
             new { Id = userId, Secret = (object?)secret ?? DBNull.Value, Enabled = enabled });
@@ -144,16 +144,16 @@ public sealed class AppUserRepository(NpgsqlDataSource dataSource)
         var row = await conn.QuerySingleOrDefaultAsync<(int FailedCount, DateTimeOffset? LockedUntil)>(
             """
             UPDATE account
-               SET failed_login_count = failed_login_count + 1,
-                   locked_until = CASE
-                       WHEN failed_login_count + 1 >= @Threshold
+               SET account_failed_login_count = account_failed_login_count + 1,
+                   account_lock_expires_at = CASE
+                       WHEN account_failed_login_count + 1 >= @Threshold
                            THEN now() + (@LockSeconds || ' seconds')::interval
-                       ELSE locked_until
+                       ELSE account_lock_expires_at
                    END,
-                   updated_at = now()
+                   account_updated_at = now()
              WHERE account_id = @Id
-            RETURNING failed_login_count AS FailedCount,
-                      locked_until       AS LockedUntil
+            RETURNING account_failed_login_count AS FailedCount,
+                      account_lock_expires_at    AS LockedUntil
             """,
             new { Id = userId, Threshold = threshold, LockSeconds = (int)lockDuration.TotalSeconds });
         return row;
@@ -165,11 +165,11 @@ public sealed class AppUserRepository(NpgsqlDataSource dataSource)
         await conn.ExecuteAsync(
             """
             UPDATE account
-               SET failed_login_count = 0,
-                   locked_until       = NULL,
-                   updated_at         = now()
+               SET account_failed_login_count = 0,
+                   account_lock_expires_at       = NULL,
+                   account_updated_at         = now()
              WHERE account_id = @Id
-               AND (failed_login_count <> 0 OR locked_until IS NOT NULL)
+               AND (account_failed_login_count <> 0 OR account_lock_expires_at IS NOT NULL)
             """,
             new { Id = userId });
     }

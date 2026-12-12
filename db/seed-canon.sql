@@ -15,7 +15,7 @@ VALUES (1, 'share',      'Share',                                     'Global ow
        (7, 'openscorm',  'OpenSCORM',                                 'Open SCORM, the host organization for Scoop', 'status.openscorm.com'),
        (8, 'djm',        'Daniel Miller',                             'Personal pet projects (initials from Daniel James Miller)', NULL);
 
-INSERT INTO environment (environment_number, environment_handle, environment_name, environment_description, environment_aliases, is_special_purpose, is_derived_from_live)
+INSERT INTO environment (environment_number, environment_handle, environment_name, environment_description, environment_aliases, environment_is_special_purpose, environment_is_derived_from_live)
 VALUES
     (1, 'live',  'Live',  'Production environment with real users and real data', ARRAY ['live','prod','production']::text[], false, false),
     (2, 'stage', 'Stage', 'Pre-production gate with near-parity to production, optional and rarely needed', ARRAY ['sandbox','stage','staging']::text[], false, false),
@@ -64,7 +64,7 @@ VALUES ( 1, 'a', 'Alpha'),
 -- as slate.
 -- Versions are pinned to what live reported as of 2026-10-22, so a fresh
 -- database starts at the real numbers instead of 0.0.1.
-INSERT INTO app (app_handle, app_name, app_description, owner_key, app_aliases, version_major, version_minor, version_patch)
+INSERT INTO app (app_handle, app_name, app_description, owner_key, app_aliases, app_version_major, app_version_minor, app_version_patch)
 SELECT v.app_handle, v.app_name, v.app_description, o.owner_key, v.app_aliases, v.major, v.minor, v.patch
   FROM (VALUES
                ('vesper',        'CMDS v5',        'CMDS v5',                                                  'cmds',      ARRAY []::text[],              5, 0, 91),

@@ -22,18 +22,18 @@ public sealed class Announcement
 public sealed class AnnouncementRepository(NpgsqlDataSource dataSource)
 {
     private const string Cols = """
-        SELECT announcement_key     AS AnnouncementId,
-               owner_key            AS OwnerId,
-               announcement_title   AS AnnouncementTitle,
-               announcement_type    AS AnnouncementType,
-               announcement_content AS AnnouncementContent,
-               publish_at           AS PublishAt,
-               auto_hide_at         AS AutoHideAt,
-               notify_subscribers   AS NotifySubscribers,
-               dispatched_at        AS DispatchedAt,
-               created_by           AS CreatedBy,
-               created_at           AS CreatedAt,
-               updated_at           AS UpdatedAt
+        SELECT announcement_key                    AS AnnouncementId,
+               owner_key                           AS OwnerId,
+               announcement_title                  AS AnnouncementTitle,
+               announcement_type                   AS AnnouncementType,
+               announcement_content                AS AnnouncementContent,
+               announcement_publish_at             AS PublishAt,
+               announcement_auto_hide_at           AS AutoHideAt,
+               announcement_can_notify_subscribers AS NotifySubscribers,
+               announcement_dispatched_at          AS DispatchedAt,
+               creator_account_id                  AS CreatedBy,
+               announcement_created_at             AS CreatedAt,
+               announcement_updated_at             AS UpdatedAt
           FROM announcement
         """;
 
@@ -43,13 +43,13 @@ public sealed class AnnouncementRepository(NpgsqlDataSource dataSource)
         if (ownerId is int b)
         {
             var rows = await conn.QueryAsync<Announcement>(
-                Cols + " WHERE owner_key = @B OR owner_key IS NULL ORDER BY publish_at DESC",
+                Cols + " WHERE owner_key = @B OR owner_key IS NULL ORDER BY announcement_publish_at DESC",
                 new { B = b });
             return rows.AsList();
         }
         else
         {
-            var rows = await conn.QueryAsync<Announcement>(Cols + " ORDER BY publish_at DESC");
+            var rows = await conn.QueryAsync<Announcement>(Cols + " ORDER BY announcement_publish_at DESC");
             return rows.AsList();
         }
     }
@@ -61,9 +61,9 @@ public sealed class AnnouncementRepository(NpgsqlDataSource dataSource)
         {
             var rows = await conn.QueryAsync<Announcement>(
                 Cols + " WHERE (owner_key = @B OR owner_key IS NULL)"
-                     + " AND publish_at <= @Now"
-                     + " AND (auto_hide_at IS NULL OR auto_hide_at > @Now)"
-                     + " ORDER BY publish_at DESC",
+                     + " AND announcement_publish_at <= @Now"
+                     + " AND (announcement_auto_hide_at IS NULL OR announcement_auto_hide_at > @Now)"
+                     + " ORDER BY announcement_publish_at DESC",
                 new { B = b, Now = now });
             return rows.AsList();
         }
@@ -71,9 +71,9 @@ public sealed class AnnouncementRepository(NpgsqlDataSource dataSource)
         {
             var rows = await conn.QueryAsync<Announcement>(
                 Cols + " WHERE owner_key IS NULL"
-                     + " AND publish_at <= @Now"
-                     + " AND (auto_hide_at IS NULL OR auto_hide_at > @Now)"
-                     + " ORDER BY publish_at DESC",
+                     + " AND announcement_publish_at <= @Now"
+                     + " AND (announcement_auto_hide_at IS NULL OR announcement_auto_hide_at > @Now)"
+                     + " ORDER BY announcement_publish_at DESC",
                 new { Now = now });
             return rows.AsList();
         }
@@ -90,20 +90,20 @@ public sealed class AnnouncementRepository(NpgsqlDataSource dataSource)
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         return await conn.QuerySingleAsync<Announcement>(
             """
-            INSERT INTO announcement (owner_key, announcement_title, announcement_type, announcement_content, publish_at, auto_hide_at, notify_subscribers, created_by)
+            INSERT INTO announcement (owner_key, announcement_title, announcement_type, announcement_content, announcement_publish_at, announcement_auto_hide_at, announcement_can_notify_subscribers, creator_account_id)
             VALUES (@B, @T, @Y, @C, @P, @H, @N, @U)
-            RETURNING announcement_key     AS AnnouncementId,
-                      owner_key            AS OwnerId,
-                      announcement_title   AS AnnouncementTitle,
-                      announcement_type    AS AnnouncementType,
-                      announcement_content AS AnnouncementContent,
-                      publish_at           AS PublishAt,
-                      auto_hide_at         AS AutoHideAt,
-                      notify_subscribers   AS NotifySubscribers,
-                      dispatched_at        AS DispatchedAt,
-                      created_by           AS CreatedBy,
-                      created_at           AS CreatedAt,
-                      updated_at           AS UpdatedAt
+            RETURNING announcement_key                    AS AnnouncementId,
+                      owner_key                           AS OwnerId,
+                      announcement_title                  AS AnnouncementTitle,
+                      announcement_type                   AS AnnouncementType,
+                      announcement_content                AS AnnouncementContent,
+                      announcement_publish_at             AS PublishAt,
+                      announcement_auto_hide_at           AS AutoHideAt,
+                      announcement_can_notify_subscribers AS NotifySubscribers,
+                      announcement_dispatched_at          AS DispatchedAt,
+                      creator_account_id                  AS CreatedBy,
+                      announcement_created_at             AS CreatedAt,
+                      announcement_updated_at             AS UpdatedAt
             """,
             new { B = ownerId, T = title, Y = type, C = content, P = publishAt, H = autoHideAt, N = notifySubscribers, U = createdBy });
     }
@@ -117,10 +117,10 @@ public sealed class AnnouncementRepository(NpgsqlDataSource dataSource)
                SET announcement_title = @T,
                    announcement_type = @Y,
                    announcement_content = @C,
-                   publish_at = @P,
-                   auto_hide_at = @H,
-                   notify_subscribers = @N,
-                   updated_at = now()
+                   announcement_publish_at = @P,
+                   announcement_auto_hide_at = @H,
+                   announcement_can_notify_subscribers = @N,
+                   announcement_updated_at = now()
              WHERE announcement_key = @I
             """,
             new { I = id, T = title, Y = type, C = content, P = publishAt, H = autoHideAt, N = notifySubscribers });

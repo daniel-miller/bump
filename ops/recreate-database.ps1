@@ -122,9 +122,15 @@ if ($dbExists) {
         throw 'Could not determine the app identifier column in the existing database.'
     }
 
+    # The version columns gained the app_ prefix in migration 076. The existing
+    # database may predate it, so read whichever spelling it has.
+    $versionPrefix = (psql @baseArgs '-d' $Database '-t' '-A' '-c' `
+            "SELECT CASE WHEN EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'app' AND column_name = 'app_version_major') THEN 'app_' ELSE '' END;").Trim()
+    if ($LASTEXITCODE -ne 0) { throw 'Could not determine the app version columns in the existing database.' }
+
     Write-Host "Capturing app versions from '$Database' ($idColumn)..." -ForegroundColor Cyan
     $rows = psql @baseArgs '-d' $Database '-t' '-A' '-F' '|' '-c' `
-        "SELECT $idColumn, version_major, version_minor, version_patch FROM app ORDER BY $idColumn;"
+        "SELECT $idColumn, ${versionPrefix}version_major, ${versionPrefix}version_minor, ${versionPrefix}version_patch FROM app ORDER BY $idColumn;"
     if ($LASTEXITCODE -ne 0) { throw 'Failed to read app versions from the existing database.' }
     foreach ($row in @($rows) | Where-Object { $_ }) {
         $parts = $row.Split('|')
@@ -192,7 +198,7 @@ if (Test-Path $seedTheme) {
 
 foreach ($v in $captured) {
     Invoke-PsqlCommand -DbName $Database -Sql `
-        "UPDATE app SET version_major = $($v.Major), version_minor = $($v.Minor), version_patch = $($v.Patch), updated_at = now() WHERE app_handle = '$($v.NewHandle)';"
+        "UPDATE app SET app_version_major = $($v.Major), app_version_minor = $($v.Minor), app_version_patch = $($v.Patch), app_updated_at = now() WHERE app_handle = '$($v.NewHandle)';"
 }
 Write-Host "Restored $($captured.Count) app versions." -ForegroundColor Cyan
 

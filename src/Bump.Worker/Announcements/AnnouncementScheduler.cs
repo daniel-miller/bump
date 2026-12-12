@@ -69,21 +69,21 @@ public sealed class AnnouncementScheduler : BackgroundService
 
         var due = await conn.QueryAsync<Announcement>(
             """
-            SELECT announcement_key     AS AnnouncementId,
-                   owner_key            AS OwnerId,
-                   announcement_title   AS AnnouncementTitle,
-                   announcement_type    AS AnnouncementType,
-                   announcement_content AS AnnouncementContent,
-                   publish_at           AS PublishAt,
-                   auto_hide_at         AS AutoHideAt,
-                   notify_subscribers   AS NotifySubscribers,
-                   dispatched_at        AS DispatchedAt,
-                   created_by           AS CreatedBy,
-                   created_at           AS CreatedAt,
-                   updated_at           AS UpdatedAt
+            SELECT announcement_key                    AS AnnouncementId,
+                   owner_key                           AS OwnerId,
+                   announcement_title                  AS AnnouncementTitle,
+                   announcement_type                   AS AnnouncementType,
+                   announcement_content                AS AnnouncementContent,
+                   announcement_publish_at             AS PublishAt,
+                   announcement_auto_hide_at           AS AutoHideAt,
+                   announcement_can_notify_subscribers AS NotifySubscribers,
+                   announcement_dispatched_at          AS DispatchedAt,
+                   creator_account_id                  AS CreatedBy,
+                   announcement_created_at             AS CreatedAt,
+                   announcement_updated_at             AS UpdatedAt
               FROM announcement
-             WHERE publish_at <= now()
-               AND dispatched_at IS NULL
+             WHERE announcement_publish_at <= now()
+               AND announcement_dispatched_at IS NULL
              FOR UPDATE SKIP LOCKED
             """,
             transaction: tx);
@@ -98,7 +98,7 @@ public sealed class AnnouncementScheduler : BackgroundService
         foreach (var a in list)
         {
             await conn.ExecuteAsync(
-                "UPDATE announcement SET dispatched_at = now() WHERE announcement_key = @I",
+                "UPDATE announcement SET announcement_dispatched_at = now() WHERE announcement_key = @I",
                 new { I = a.AnnouncementId }, tx);
         }
 

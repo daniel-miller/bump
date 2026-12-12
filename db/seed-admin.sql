@@ -9,6 +9,6 @@
 --   or dotnet run --project src/Bump.Api -- hash changeme
 --
 -- Then:
---   INSERT INTO account (account_email, account_full_name, account_timezone, password_hash, password_salt)
+--   INSERT INTO account (account_email, account_full_name, account_timezone, account_password_hash, account_password_salt)
 --   VALUES ('admin@example.com', 'Admin', 'UTC',
 --           decode('<hash-hex>','hex'), decode('<salt-hex>','hex'));

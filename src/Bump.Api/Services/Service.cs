@@ -75,10 +75,10 @@ public sealed class ServiceRepository(NpgsqlDataSource dataSource)
                o.owner_handle       AS ServiceOwner,
                e.environment_handle AS ServiceEnvironment,
                a.app_handle         AS ServiceApp,
-               s.service_paused     AS ServicePaused,
+               s.service_is_paused  AS ServicePaused,
                s.site_id            AS SiteId,
-               s.created_at         AS CreatedAt,
-               s.updated_at         AS UpdatedAt
+               s.service_created_at AS CreatedAt,
+               s.service_updated_at AS UpdatedAt
           FROM service s
           JOIN owner       o ON o.owner_key       = s.owner_key
           JOIN environment e ON e.environment_key = s.environment_key
@@ -110,7 +110,7 @@ public sealed class ServiceRepository(NpgsqlDataSource dataSource)
     public async Task<IReadOnlyList<Service>> ListActiveAsync(CancellationToken ct = default)
     {
         await using var conn = await dataSource.OpenConnectionAsync(ct);
-        var rows = await conn.QueryAsync<Service>(Cols + " WHERE s.service_paused = false");
+        var rows = await conn.QueryAsync<Service>(Cols + " WHERE s.service_is_paused = false");
         return rows.AsList();
     }
 
@@ -134,7 +134,7 @@ public sealed class ServiceRepository(NpgsqlDataSource dataSource)
                     (SELECT app_key         FROM app         WHERE app_handle         = @App)
                 )
                 RETURNING service_key, service_handle, service_name, service_url,
-                          owner_key, environment_key, app_key, service_paused, site_id, created_at, updated_at
+                          owner_key, environment_key, app_key, service_is_paused, site_id, service_created_at, service_updated_at
             )
             SELECT i.service_key        AS ServiceId,
                    i.service_handle     AS ServiceHandle,
@@ -143,10 +143,10 @@ public sealed class ServiceRepository(NpgsqlDataSource dataSource)
                    o.owner_handle       AS ServiceOwner,
                    e.environment_handle AS ServiceEnvironment,
                    a.app_handle         AS ServiceApp,
-                   i.service_paused     AS ServicePaused,
+                   i.service_is_paused  AS ServicePaused,
                    i.site_id            AS SiteId,
-                   i.created_at         AS CreatedAt,
-                   i.updated_at         AS UpdatedAt
+                   i.service_created_at AS CreatedAt,
+                   i.service_updated_at AS UpdatedAt
               FROM ins i
               JOIN owner       o ON o.owner_key       = i.owner_key
               JOIN environment e ON e.environment_key = i.environment_key
@@ -157,7 +157,7 @@ public sealed class ServiceRepository(NpgsqlDataSource dataSource)
         // Pre-fill the history with operational so the UI bar isn't blank.
         var history = JsonConvert.SerializeObject(Enumerable.Repeat(ServiceStatuses.Operational, 60));
         await conn.ExecuteAsync(
-            "INSERT INTO service_state (service_key, history_json) VALUES (@Id, @H::jsonb)",
+            "INSERT INTO service_state (service_key, service_state_history_json) VALUES (@Id, @H::jsonb)",
             new { Id = service.ServiceId, H = history }, tx);
 
         await tx.CommitAsync(ct);
@@ -181,7 +181,7 @@ public sealed class ServiceRepository(NpgsqlDataSource dataSource)
                                        LIMIT 1),
                    app_key         = (SELECT app_key         FROM app         WHERE app_handle         = @App),
                    site_id         = @SiteId,
-                   updated_at      = now()
+                   service_updated_at = now()
              WHERE service_handle = @Handle
             """, new { Handle = handle, NewHandle = newHandle, Name = name, Url = url, Owner = owner, Environment = environment, App = app, SiteId = siteId });
     }
@@ -190,7 +190,7 @@ public sealed class ServiceRepository(NpgsqlDataSource dataSource)
     {
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         await conn.ExecuteAsync(
-            "UPDATE service SET service_paused = @P, updated_at = now() WHERE service_handle = @S",
+            "UPDATE service SET service_is_paused = @P, service_updated_at = now() WHERE service_handle = @S",
             new { S = handle, P = paused });
     }
 
@@ -208,12 +208,12 @@ public sealed class ServiceRepository(NpgsqlDataSource dataSource)
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         return await conn.QuerySingleOrDefaultAsync<ServiceState>(
             """
-            SELECT service_key       AS ServiceId,
-                   history_json::text AS HistoryJson,
-                   latency_ms        AS LatencyMs,
-                   last_status       AS LastStatus,
-                   last_check_at     AS LastCheckAt,
-                   last_outage_at    AS LastOutageAt
+            SELECT service_key                      AS ServiceId,
+                   service_state_history_json::text AS HistoryJson,
+                   service_state_latency_ms         AS LatencyMs,
+                   service_state_last_status        AS LastStatus,
+                   service_state_last_check_at      AS LastCheckAt,
+                   service_state_last_outage_at     AS LastOutageAt
               FROM service_state
              WHERE service_key = @Id
             """, new { Id = serviceId });
@@ -226,12 +226,12 @@ public sealed class ServiceRepository(NpgsqlDataSource dataSource)
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         var rows = await conn.QueryAsync<ServiceState>(
             """
-            SELECT service_key       AS ServiceId,
-                   history_json::text AS HistoryJson,
-                   latency_ms        AS LatencyMs,
-                   last_status       AS LastStatus,
-                   last_check_at     AS LastCheckAt,
-                   last_outage_at    AS LastOutageAt
+            SELECT service_key                      AS ServiceId,
+                   service_state_history_json::text AS HistoryJson,
+                   service_state_latency_ms         AS LatencyMs,
+                   service_state_last_status        AS LastStatus,
+                   service_state_last_check_at      AS LastCheckAt,
+                   service_state_last_outage_at     AS LastOutageAt
               FROM service_state
              WHERE service_key = ANY(@Ids)
             """, new { Ids = list });
@@ -243,14 +243,14 @@ public sealed class ServiceRepository(NpgsqlDataSource dataSource)
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         await conn.ExecuteAsync(
             """
-            INSERT INTO service_state (service_key, history_json, latency_ms, last_status, last_check_at, last_outage_at)
+            INSERT INTO service_state (service_key, service_state_history_json, service_state_latency_ms, service_state_last_status, service_state_last_check_at, service_state_last_outage_at)
             VALUES (@Id, @H::jsonb, @L, @S, @C, @In)
             ON CONFLICT (service_key) DO UPDATE
-               SET history_json   = EXCLUDED.history_json,
-                   latency_ms     = EXCLUDED.latency_ms,
-                   last_status    = EXCLUDED.last_status,
-                   last_check_at  = EXCLUDED.last_check_at,
-                   last_outage_at = COALESCE(EXCLUDED.last_outage_at, service_state.last_outage_at)
+               SET service_state_history_json   = EXCLUDED.service_state_history_json,
+                   service_state_latency_ms     = EXCLUDED.service_state_latency_ms,
+                   service_state_last_status    = EXCLUDED.service_state_last_status,
+                   service_state_last_check_at  = EXCLUDED.service_state_last_check_at,
+                   service_state_last_outage_at = COALESCE(EXCLUDED.service_state_last_outage_at, service_state.service_state_last_outage_at)
             """,
             new { Id = serviceId, H = historyJson, L = latencyMs, S = lastStatus, C = lastCheckAt, In = lastOutageAt });
     }
@@ -281,12 +281,12 @@ public sealed class ServiceRepository(NpgsqlDataSource dataSource)
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         await conn.ExecuteAsync(
             """
-            INSERT INTO service_daily (service_key, day, probes, operational_count, latency_sum_ms)
+            INSERT INTO service_daily (service_key, service_daily_date, service_daily_probe_count, service_daily_operational_count, service_daily_latency_sum_ms)
             VALUES (@Id, @D, 1, @O, @L)
-            ON CONFLICT (service_key, day) DO UPDATE
-               SET probes            = service_daily.probes + 1,
-                   operational_count = service_daily.operational_count + EXCLUDED.operational_count,
-                   latency_sum_ms    = service_daily.latency_sum_ms + EXCLUDED.latency_sum_ms
+            ON CONFLICT (service_key, service_daily_date) DO UPDATE
+               SET service_daily_probe_count            = service_daily.service_daily_probe_count + 1,
+                   service_daily_operational_count = service_daily.service_daily_operational_count + EXCLUDED.service_daily_operational_count,
+                   service_daily_latency_sum_ms    = service_daily.service_daily_latency_sum_ms + EXCLUDED.service_daily_latency_sum_ms
             """,
             new { Id = serviceId, D = day, O = isOperational ? 1 : 0, L = latencyMs });
     }
@@ -294,7 +294,7 @@ public sealed class ServiceRepository(NpgsqlDataSource dataSource)
     public async Task PruneOldDailyAsync(CancellationToken ct = default)
     {
         await using var conn = await dataSource.OpenConnectionAsync(ct);
-        await conn.ExecuteAsync("DELETE FROM service_daily WHERE day < (current_date - interval '30 days')");
+        await conn.ExecuteAsync("DELETE FROM service_daily WHERE service_daily_date < (current_date - interval '30 days')");
     }
 
     // ------- Raw probe events (TZ-flexible aggregation) -------
@@ -304,7 +304,7 @@ public sealed class ServiceRepository(NpgsqlDataSource dataSource)
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         await conn.ExecuteAsync(
             """
-            INSERT INTO probe_event (service_key, is_operational, latency_ms, probe_status)
+            INSERT INTO probe_event (service_key, probe_event_is_operational, probe_event_latency_ms, probe_event_status)
             VALUES (@Id, @Op, @L, @S)
             """,
             new { Id = serviceId, Op = isOperational, L = latencyMs, S = probeStatus });
@@ -313,7 +313,7 @@ public sealed class ServiceRepository(NpgsqlDataSource dataSource)
     public async Task PruneOldProbeEventsAsync(CancellationToken ct = default)
     {
         await using var conn = await dataSource.OpenConnectionAsync(ct);
-        await conn.ExecuteAsync("DELETE FROM probe_event WHERE checked_at < now() - interval '30 days'");
+        await conn.ExecuteAsync("DELETE FROM probe_event WHERE probe_event_checked_at < now() - interval '30 days'");
     }
 
     // DailyRow.Day reflects the calendar day in the requested IANA timezone.
@@ -324,15 +324,15 @@ public sealed class ServiceRepository(NpgsqlDataSource dataSource)
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         var rows = await conn.QueryAsync<DailyRow>(
             """
-            SELECT service_key                                                AS ServiceId,
-                   (date_trunc('day', checked_at AT TIME ZONE @Tz))::date    AS Day,
-                   count(*)::int                                             AS Probes,
-                   count(*) FILTER (WHERE is_operational)::int               AS OperationalCount,
-                   count(*) FILTER (WHERE probe_status <> @Down)::int        AS UpCount,
-                   coalesce(sum(latency_ms), 0)::bigint                      AS LatencySumMs
+            SELECT service_key                                                        AS ServiceId,
+                   (date_trunc('day', probe_event_checked_at AT TIME ZONE @Tz))::date AS Day,
+                   count(*)::int                                                      AS Probes,
+                   count(*) FILTER (WHERE probe_event_is_operational)::int            AS OperationalCount,
+                   count(*) FILTER (WHERE probe_event_status <> @Down)::int           AS UpCount,
+                   coalesce(sum(probe_event_latency_ms), 0)::bigint                   AS LatencySumMs
               FROM probe_event
              WHERE service_key = @Id
-               AND checked_at >= (date_trunc('day', (now() AT TIME ZONE @Tz)) AT TIME ZONE @Tz)
+               AND probe_event_checked_at >= (date_trunc('day', (now() AT TIME ZONE @Tz)) AT TIME ZONE @Tz)
                                  - make_interval(days => @Days)
              GROUP BY 1, 2
              ORDER BY 2
@@ -348,15 +348,15 @@ public sealed class ServiceRepository(NpgsqlDataSource dataSource)
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         var rows = await conn.QueryAsync<DailyRow>(
             """
-            SELECT service_key                                                AS ServiceId,
-                   (date_trunc('day', checked_at AT TIME ZONE @Tz))::date    AS Day,
-                   count(*)::int                                             AS Probes,
-                   count(*) FILTER (WHERE is_operational)::int               AS OperationalCount,
-                   count(*) FILTER (WHERE probe_status <> @Down)::int        AS UpCount,
-                   coalesce(sum(latency_ms), 0)::bigint                      AS LatencySumMs
+            SELECT service_key                                                        AS ServiceId,
+                   (date_trunc('day', probe_event_checked_at AT TIME ZONE @Tz))::date AS Day,
+                   count(*)::int                                                      AS Probes,
+                   count(*) FILTER (WHERE probe_event_is_operational)::int            AS OperationalCount,
+                   count(*) FILTER (WHERE probe_event_status <> @Down)::int           AS UpCount,
+                   coalesce(sum(probe_event_latency_ms), 0)::bigint                   AS LatencySumMs
               FROM probe_event
              WHERE service_key = ANY(@Ids)
-               AND checked_at >= (date_trunc('day', (now() AT TIME ZONE @Tz)) AT TIME ZONE @Tz)
+               AND probe_event_checked_at >= (date_trunc('day', (now() AT TIME ZONE @Tz)) AT TIME ZONE @Tz)
                                  - make_interval(days => @Days)
              GROUP BY 1, 2
              ORDER BY 2

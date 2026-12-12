@@ -6,17 +6,17 @@ namespace Bump.Api;
 public sealed class AppRepository(NpgsqlDataSource dataSource)
 {
     private const string Select = """
-        SELECT a.app_key         AS AppKey,
-               a.app_handle      AS AppHandle,
-               a.app_name        AS AppName,
-               a.app_description AS AppDescription,
-               o.owner_handle    AS OwnerHandle,
-               a.app_aliases     AS AppAliases,
-               a.version_major   AS VersionMajor,
-               a.version_minor   AS VersionMinor,
-               a.version_patch   AS VersionPatch,
-               a.created_at      AS CreatedAt,
-               a.updated_at      AS UpdatedAt
+        SELECT a.app_key           AS AppKey,
+               a.app_handle        AS AppHandle,
+               a.app_name          AS AppName,
+               a.app_description   AS AppDescription,
+               o.owner_handle      AS OwnerHandle,
+               a.app_aliases       AS AppAliases,
+               a.app_version_major AS VersionMajor,
+               a.app_version_minor AS VersionMinor,
+               a.app_version_patch AS VersionPatch,
+               a.app_created_at    AS CreatedAt,
+               a.app_updated_at    AS UpdatedAt
         """;
 
     private const string FromApp = """
@@ -119,7 +119,7 @@ public sealed class AppRepository(NpgsqlDataSource dataSource)
         return await conn.QuerySingleAsync<App>(
             Returning("""
                 INSERT INTO app (app_handle, app_name, owner_key,
-                                 version_major, version_minor, version_patch)
+                                 app_version_major, app_version_minor, app_version_patch)
                 VALUES (@Handle, @Name,
                         (SELECT owner_key FROM owner WHERE owner_handle = @Owner),
                         @Major, @Minor, @Patch)
@@ -144,10 +144,10 @@ public sealed class AppRepository(NpgsqlDataSource dataSource)
                        app_name      = @Name,
                        owner_key     = COALESCE((SELECT owner_key FROM owner WHERE owner_handle = @Owner), owner_key),
                        app_aliases   = COALESCE(@Aliases::text[], app_aliases),
-                       version_major = @Major,
-                       version_minor = @Minor,
-                       version_patch = @Patch,
-                       updated_at    = now()
+                       app_version_major = @Major,
+                       app_version_minor = @Minor,
+                       app_version_patch = @Patch,
+                       app_updated_at = now()
                  WHERE app_handle    = @CurrentHandle
                 """),
             new
@@ -169,10 +169,10 @@ public sealed class AppRepository(NpgsqlDataSource dataSource)
         return await conn.QuerySingleOrDefaultAsync<App>(
             Returning($"""
                 UPDATE app
-                   SET version_major = COALESCE(@Major, version_major),
-                       version_minor = COALESCE(@Minor, version_minor),
-                       version_patch = COALESCE(@Patch, version_patch),
-                       updated_at    = now()
+                   SET app_version_major = COALESCE(@Major, app_version_major),
+                       app_version_minor = COALESCE(@Minor, app_version_minor),
+                       app_version_patch = COALESCE(@Patch, app_version_patch),
+                       app_updated_at    = now()
                  WHERE app_key = {ResolveKey}
                 """),
             new { Handle = handle, Major = major, Minor = minor, Patch = patch });
@@ -185,18 +185,18 @@ public sealed class AppRepository(NpgsqlDataSource dataSource)
     // row before it looks for the conflicting one, so it fails for every app.)
 
     public Task<App?> IncrementMajorAsync(string handle) => IncrementAsync(handle, """
-        version_major = version_major + 1,
-        version_minor = 0,
-        version_patch = 0
+        app_version_major = app_version_major + 1,
+        app_version_minor = 0,
+        app_version_patch = 0
         """);
 
     public Task<App?> IncrementMinorAsync(string handle) => IncrementAsync(handle, """
-        version_minor = version_minor + 1,
-        version_patch = 0
+        app_version_minor = app_version_minor + 1,
+        app_version_patch = 0
         """);
 
     public Task<App?> IncrementPatchAsync(string handle) => IncrementAsync(handle, """
-        version_patch = version_patch + 1
+        app_version_patch = app_version_patch + 1
         """);
 
     private async Task<App?> IncrementAsync(string handle, string set)
@@ -206,7 +206,7 @@ public sealed class AppRepository(NpgsqlDataSource dataSource)
             Returning($"""
                 UPDATE app
                    SET {set},
-                       updated_at = now()
+                       app_updated_at = now()
                  WHERE app_key = {ResolveKey}
                 """),
             new { Handle = handle });

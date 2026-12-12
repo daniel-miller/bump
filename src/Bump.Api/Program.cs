@@ -40,7 +40,7 @@ namespace Bump.Api
                 Console.WriteLine($"salt_hex={Convert.ToHexString(salt)}");
                 Console.WriteLine();
                 Console.WriteLine("Seed SQL:");
-                Console.WriteLine($"INSERT INTO account (account_email, account_full_name, account_timezone, password_hash, password_salt)");
+                Console.WriteLine($"INSERT INTO account (account_email, account_full_name, account_timezone, account_password_hash, account_password_salt)");
                 Console.WriteLine($"VALUES ('admin@example.com', 'Admin', 'UTC', decode('{Convert.ToHexString(hash)}','hex'), decode('{Convert.ToHexString(salt)}','hex'));");
                 return;
             }

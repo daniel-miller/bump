@@ -89,25 +89,25 @@ public sealed class AdminAboutController : ControllerBase
         var counts = await conn.QuerySingleAsync<RegistryRow>(new CommandDefinition(
             """
             SELECT
-                (SELECT count(*) FROM app)                                                            AS Apps,
-                (SELECT count(*) FROM environment)                                                    AS Environments,
-                (SELECT count(*) FROM environment WHERE is_special_purpose)                           AS SpecialEnvironments,
-                (SELECT count(*) FROM owner)                                                          AS Owners,
-                (SELECT count(*) FROM service)                                                        AS Services,
-                (SELECT count(*) FROM service WHERE service_paused)                                   AS ServicesPaused,
-                (SELECT count(*) FROM outage WHERE resolved_at IS NULL)                               AS OpenOutages,
-                (SELECT count(*) FROM outage WHERE started_at >= now() - interval '7 days')           AS Outages7d,
+                (SELECT count(*) FROM app)                                                         AS Apps,
+                (SELECT count(*) FROM environment)                                                 AS Environments,
+                (SELECT count(*) FROM environment WHERE environment_is_special_purpose)            AS SpecialEnvironments,
+                (SELECT count(*) FROM owner)                                                       AS Owners,
+                (SELECT count(*) FROM service)                                                     AS Services,
+                (SELECT count(*) FROM service WHERE service_is_paused)                             AS ServicesPaused,
+                (SELECT count(*) FROM outage WHERE outage_resolved_at IS NULL)                     AS OpenOutages,
+                (SELECT count(*) FROM outage WHERE outage_started_at >= now() - interval '7 days') AS Outages7d,
                 (SELECT count(DISTINCT problem_fingerprint) FROM problem
-                  WHERE resolved_at IS NULL AND reported_at >= now() - interval '24 hours')           AS OpenProblemsDistinct24h,
+                  WHERE problem_resolved_at IS NULL AND problem_reported_at >= now() - interval '24 hours')           AS OpenProblemsDistinct24h,
                 (SELECT count(*) FROM problem
-                  WHERE reported_at >= now() - interval '24 hours')                                   AS ProblemReports24h,
+                  WHERE problem_reported_at >= now() - interval '24 hours')                                   AS ProblemReports24h,
                 (SELECT count(*) FROM problem
-                  WHERE reported_at >= now() - interval '7 days')                                     AS ProblemReports7d,
-                (SELECT count(*) FROM account)                                                        AS Accounts,
+                  WHERE problem_reported_at >= now() - interval '7 days') AS ProblemReports7d,
+                (SELECT count(*) FROM account)                            AS Accounts,
                 (SELECT count(*) FROM announcement
-                  WHERE (publish_at IS NULL OR publish_at <= now())
-                    AND (auto_hide_at IS NULL OR auto_hide_at > now()))                               AS ActiveAnnouncements,
-                (SELECT count(*) FROM probe_event WHERE checked_at >= now() - interval '24 hours')    AS ProbeEvents24h
+                  WHERE (announcement_publish_at IS NULL OR announcement_publish_at <= now())
+                    AND (announcement_auto_hide_at IS NULL OR announcement_auto_hide_at > now()))              AS ActiveAnnouncements,
+                (SELECT count(*) FROM probe_event WHERE probe_event_checked_at >= now() - interval '24 hours') AS ProbeEvents24h
             """, cancellationToken: ct));
 
         var database = new DatabaseInfo(

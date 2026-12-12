@@ -21,7 +21,7 @@ public sealed class EmailChangeTokenRepository(NpgsqlDataSource dataSource)
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         await conn.ExecuteAsync(
             """
-            INSERT INTO account_email_change (account_id, new_email, change_hash, expires_at)
+            INSERT INTO account_email_change (account_id, account_email_change_new_email, account_email_change_hash, account_email_change_expires_at)
             VALUES (@Id, @Email, @Hash, @Exp)
             """,
             new { Id = userId, Email = newEmail, Hash = tokenHash, Exp = expiresAt });
@@ -37,17 +37,17 @@ public sealed class EmailChangeTokenRepository(NpgsqlDataSource dataSource)
         return await conn.QuerySingleOrDefaultAsync<EmailChangeToken>(
             """
             UPDATE account_email_change
-               SET used_at = now()
-             WHERE change_hash = @Hash
-               AND used_at IS NULL
-               AND expires_at > now()
-            RETURNING change_key AS TokenId,
-                      account_id    AS UserId,
-                      new_email  AS NewEmail,
-                      change_hash AS TokenHash,
-                      expires_at AS ExpiresAt,
-                      used_at    AS UsedAt,
-                      created_at AS CreatedAt
+               SET account_email_change_used_at = now()
+             WHERE account_email_change_hash = @Hash
+               AND account_email_change_used_at IS NULL
+               AND account_email_change_expires_at > now()
+            RETURNING account_email_change_key        AS TokenId,
+                      account_id                      AS UserId,
+                      account_email_change_new_email  AS NewEmail,
+                      account_email_change_hash       AS TokenHash,
+                      account_email_change_expires_at AS ExpiresAt,
+                      account_email_change_used_at    AS UsedAt,
+                      account_email_change_created_at AS CreatedAt
             """,
             new { Hash = tokenHash });
     }

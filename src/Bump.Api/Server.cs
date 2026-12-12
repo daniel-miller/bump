@@ -43,8 +43,8 @@ public sealed class ServerRepository(NpgsqlDataSource dataSource)
                server_handle      AS ServerHandle,
                server_name        AS ServerName,
                server_description AS ServerDescription,
-               created_at         AS CreatedAt,
-               updated_at         AS UpdatedAt
+               server_created_at  AS CreatedAt,
+               server_updated_at  AS UpdatedAt
           FROM server
         """;
 

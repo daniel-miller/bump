@@ -205,7 +205,7 @@ try
     var serviceStaleAfter = serviceSettings.Interval * 3;
     var alertStaleAfter = alertSettings.PollInterval * 3;
 
-    app.MapGet("/api/health", () =>
+    app.MapGet("/health", () =>
     {
         var now = DateTime.UtcNow;
         var alertFresh = status.LastPollUtc.HasValue

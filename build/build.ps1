@@ -1,3 +1,5 @@
+# $PSDefaultParameterValues reaches a script only when it has CmdletBinding.
+[CmdletBinding()]
 param(
     [string]$Version,
 

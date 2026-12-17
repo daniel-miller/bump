@@ -1,0 +1,76 @@
+# Build artifacts
+
+[Bb]in/
+[Dd]ist/
+[Oo]bj/
+[Pp]ackages/
+[Pp]ublished/
+
+*.nupkg
+*.pdb
+*.preproc.xml
+
+# IDE and editor settings
+
+.claude/
+.idea/
+.local/
+.vs/
+
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/settings.json
+!.vscode/tasks.json
+
+# Secrets and local configuration
+
+*.key
+*.p12
+*.pem
+*.pfx
+
+.env
+.env.*.local
+.env.local
+
+.mcp.json
+
+[Aa]pp[Ss]ettings.[Ll]ocal.json
+[Aa]pp[Ss]ettings.[Ww]ork.json
+secrets.json
+
+# Private local seed data (admin credentials) used by tools/reset-database.ps1
+db/seed-work.sql
+
+# Node.js
+
+node_modules/
+.vite/
+tsconfig.tsbuildinfo
+
+npm-debug.log*
+yarn-error.log
+
+# Test results and coverage
+
+[Tt]est[Rr]esults/
+
+*.coverage
+*.coveragexml
+
+# Temporary and log files
+
+[Tt]emp/
+[Tt]mp/
+
+*.binlog
+*.log
+*.lscache
+*.opendb
+*.rdl.data
+*.rptproj.rsuser
+*.rsuser
+*.suo
+*.user
+*.vsidx

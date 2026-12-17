@@ -61,7 +61,6 @@ export interface StatusResponse {
   problemsTrend: { date: string; label: string; count: number }[];
   services: ServicePayload[];
   outages: OutagePayload[];
-  owners: OwnerSummary[];
   announcements: AnnouncementPayload[];
 }
 

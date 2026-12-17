@@ -325,9 +325,11 @@ public class ProblemRepository
     /// <summary>
     /// Per-day total of problem reports (resolved + unresolved) across the
     /// last <paramref name="days"/> days. Days with zero reports are omitted —
-    /// the caller fills gaps when shaping the response.
+    /// the caller fills gaps when shaping the response. Pass service ids to
+    /// count only the (app, environment) pairs those services cover, or null
+    /// to count every problem.
     /// </summary>
-    public async Task<IReadOnlyList<DayCount>> CountByDayAsync(int days, string ianaTz, CancellationToken ct = default)
+    public async Task<IReadOnlyList<DayCount>> CountByDayAsync(int days, string ianaTz, IEnumerable<int>? serviceIds, CancellationToken ct = default)
     {
         const string sql = """
             SELECT date_trunc('day', problem_reported_at AT TIME ZONE @tz)::date AS day,
@@ -335,6 +337,12 @@ public class ProblemRepository
               FROM problem
              WHERE problem_reported_at >= (date_trunc('day', (now() AT TIME ZONE @tz)) AT TIME ZONE @tz)
                                   - make_interval(days => @days)
+               AND (@ids::int[] IS NULL
+                    OR EXISTS (SELECT 1
+                                 FROM service s
+                                WHERE s.service_key     = ANY(@ids)
+                                  AND s.app_key         = problem.app_key
+                                  AND s.environment_key = problem.environment_key))
              GROUP BY 1
              ORDER BY 1
             """;
@@ -343,6 +351,10 @@ public class ProblemRepository
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("days", days);
         cmd.Parameters.AddWithValue("tz", ianaTz);
+        cmd.Parameters.Add(new NpgsqlParameter("ids", NpgsqlDbType.Array | NpgsqlDbType.Integer)
+        {
+            Value = serviceIds is null ? DBNull.Value : serviceIds.ToArray()
+        });
 
         var rows = new List<DayCount>();
         await using var reader = await cmd.ExecuteReaderAsync(ct);

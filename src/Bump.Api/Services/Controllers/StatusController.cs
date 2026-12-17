@@ -1,3 +1,5 @@
+using Bump.Api.Auth;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json.Linq;
 
@@ -22,9 +24,11 @@ public sealed class StatusController : ControllerBase
         _tz = tz;
     }
 
-    /// <summary>Aggregate public status payload covering every owner.</summary>
-    /// <remarks>Anonymous endpoint. Set <c>excludePaused=true</c> to omit paused services from the response.</remarks>
+    /// <summary>Aggregate status payload covering every owner.</summary>
+    /// <remarks>Admins only, because it names every owner and service. Set <c>excludePaused=true</c>
+    /// to omit paused services from the response.</remarks>
     [HttpGet(Name = "getGlobalStatus")]
+    [Authorize(AuthenticationSchemes = SessionAuthHandler.SchemeName, Roles = "admin")]
     public async Task<IActionResult> Get([FromQuery] bool excludePaused = false, CancellationToken ct = default)
     {
         var tz = await _tz.ResolveAsync(HttpContext.User, ct);
@@ -38,9 +42,10 @@ public sealed class StatusController : ControllerBase
     [HttpGet("owners/{handle}", Name = "getOwnerStatus")]
     public async Task<IActionResult> GetForOwner(string handle, [FromQuery] bool excludePaused = false, CancellationToken ct = default)
     {
-        if (await _owners.GetByHandleAsync(handle, ct) is null) return NotFound();
+        var owner = await _owners.GetByHandleAsync(handle, ct);
+        if (owner is null) return NotFound();
         var tz = await _tz.ResolveAsync(HttpContext.User, ct);
-        var payload = await _composer.ComposeAsync(handle, excludePaused, tz, ct);
+        var payload = await _composer.ComposeAsync(owner, excludePaused, tz, ct);
         return Ok(payload);
     }
 
@@ -84,7 +89,8 @@ public sealed class StatusController : ControllerBase
 /// <summary>
 /// Marker so [Authorize] is not required on the public status endpoints.
 /// Pipeline default authorization is per-controller; absent of [Authorize]
-/// the endpoint is reachable anonymously.
+/// the endpoint is reachable anonymously. The global status action carries
+/// its own [Authorize].
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 internal sealed class AllowAnonymousFlagAttribute : Attribute { }

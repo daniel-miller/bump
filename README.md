@@ -88,7 +88,7 @@ Both bearer keys ship empty in `config/appsettings.json` and the API refuses to 
 
 - **Session cookie** — `/api/auth/**`, `/api/accounts/**`, and admin surfaces under `/api/admin/**` (`/api/admin/owners`, `/api/admin/services`, `/api/admin/outages`, `/api/admin/announcements`, `/api/admin/apps`). Established via `POST /api/auth/login`. State-changing requests must include `X-Bump-Csrf` matching the `bump_csrf` cookie. JWT signing key in `Bump:Api:Security:Jwt:Key`; cookie domain/SameSite/Secure in `Bump:Api:Security:Cookie`.
 
-Public surfaces (`/api/health`, `/api/status/**`, `/api/subscribers/confirm`, `/api/subscribers/unsubscribe`, `/api/swagger`) require no auth.
+Public surfaces (`/api/health`, `/api/status/owners/**`, `/api/status/site`, `/api/status/global/announcements`, `/api/subscribers/confirm`, `/api/subscribers/unsubscribe`, `/api/swagger`) require no auth.
 
 ### 3. Seed an admin account
 
@@ -172,11 +172,11 @@ Profile read/update, email change with confirmation, password change, and TOTP M
 
 A service handle names the package the service deploys, lowercased with dots as hyphens: `Acme.Api` is `acme-api`. The live service takes the bare name, and a service in any other environment adds the environment as a suffix (`acme-api-test`), because handles are unique across all of Bump rather than per environment. A site with no package of its own is `<site>-www`. Renaming a handle keeps the service's history, which is stored against its internal key.
 
-### Public status — `/api/status` (no auth)
+### Status — `/api/status`
 
 | Method | Route                                            | Description                                  |
 | :----- | :----------------------------------------------- | :------------------------------------------- |
-| GET    | `/api/status`                                    | Global status (cross-owner rollup).          |
+| GET    | `/api/status`                                    | Global status, every owner. Admins only.     |
 | GET    | `/api/status/owners/{handle}`                      | Per-owner status (services, outages).        |
 | GET    | `/api/status/global/announcements`               | Active global announcements.                 |
 | GET    | `/api/status/owners/{handle}/announcements`        | Active per-owner announcements.              |

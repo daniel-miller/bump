@@ -3,8 +3,9 @@ using Newtonsoft.Json;
 namespace Bump.Api.Services;
 
 /// <summary>
-/// Builds the GET /api/status payload — the single source of truth for
-/// the public board page. KPI math, 14-day trend window, and history
+/// Builds the status payload for the admin dashboard (every owner) and for
+/// the public board page (one owner). A board is public, so an owner-scoped
+/// payload holds nothing about any other owner. KPI math, 14-day trend window, and history
 /// shaping all live here.
 /// </summary>
 public sealed class StatusComposer
@@ -24,15 +25,15 @@ public sealed class StatusComposer
         _problems = problems;
     }
 
-    public async Task<object> ComposeAsync(string? ownerHandle, bool excludePaused, string ianaTz, CancellationToken ct = default)
+    // A null owner means every owner. This takes the owner rather than a handle, so a handle that
+    // stops resolving can never fall back to the payload for every owner.
+    public async Task<object> ComposeAsync(Owner? owner, bool excludePaused, string ianaTz, CancellationToken ct = default)
     {
         var now = DateTimeOffset.UtcNow;
         var tz = TimeZoneInfo.FindSystemTimeZoneById(ianaTz);
         var todayLocal = TimeZoneInfo.ConvertTimeFromUtc(now.UtcDateTime, tz).Date;
 
-        Owner? owner = ownerHandle is null ? null : await _owners.GetByHandleAsync(ownerHandle, ct);
         var allServices = await _services.ListAsync(ct);
-        var allOwners = await _owners.ListAsync(ct);
 
         IReadOnlyList<Service> scopedServices = allServices;
         if (owner is not null)
@@ -53,7 +54,7 @@ public sealed class StatusComposer
         var activeProblems = owner is null
             ? await _problems.CountAllActiveAsync(TimeSpan.FromHours(24), ct)
             : await _problems.CountActiveAsync(serviceIds, TimeSpan.FromHours(24), ct);
-        var problemDayCounts = await _problems.CountByDayAsync(14, ianaTz, ct);
+        var problemDayCounts = await _problems.CountByDayAsync(14, ianaTz, owner is null ? null : serviceIds, ct);
 
         // Real availability per service over the 14-day window, from probe_event
         // (the same source the trend bars use). Up = not down, so a slow-but-
@@ -189,7 +190,6 @@ public sealed class StatusComposer
             problemsTrend,
             services = servicePayload,
             outages = outagesOut,
-            owners = allOwners.Select(o => new { handle = o.OwnerHandle, name = o.OwnerName }).ToList(),
             announcements = announcementsOut
         };
     }

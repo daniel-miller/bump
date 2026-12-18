@@ -45,6 +45,9 @@ export function AccountDetailsPage() {
 
   useEffect(() => {
     if (user) {
+      // Seeds the form when the account loads. Mounting the form in a keyed
+      // child, with these as initial state, would let this rule pass.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFullName(user.fullName);
       setTimezone(user.timezone);
     }

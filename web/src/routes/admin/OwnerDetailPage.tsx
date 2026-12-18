@@ -66,6 +66,9 @@ export function OwnerDetailPage() {
 
   useEffect(() => {
     if (data) {
+      // Seeds the form when the owner loads. Mounting the form in a keyed
+      // child, with these as initial state, would let this rule pass.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSelected(data.serviceIds);
       setInitialSelected(data.serviceIds);
       setHost(data.owner.ownerHost ?? "");

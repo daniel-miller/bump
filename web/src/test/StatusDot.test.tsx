@@ -16,8 +16,8 @@ describe("StatusDot", () => {
 
   it("colors the dot by status", () => {
     render(<StatusDot status="degraded" />);
-    expect(screen.getByLabelText("Degraded")).toHaveStyle({
-      backgroundColor: "var(--color-warning)",
-    });
+    // The inline style, not toHaveStyle: jsdom resolves var() in computed
+    // styles, and the test document defines no theme tokens.
+    expect(screen.getByLabelText("Degraded").style.backgroundColor).toBe("var(--color-warning)");
   });
 });

@@ -143,6 +143,9 @@ function EditAppDialog({ app, onClose, onSaved, onDeleted }: EditAppDialogProps)
   useEffect(() => {
     if (app) {
       const [ma, mi, pa] = parseVersion(app.version);
+      // Seeds the form when the app loads. Mounting the form in a keyed
+      // child, with these as initial state, would let this rule pass.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setHandle(app.appHandle);
       setName(app.appName);
       setMajor(ma);

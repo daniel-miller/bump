@@ -318,7 +318,7 @@ namespace Bump.Api
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen(options =>
             {
-                options.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
+                options.SwaggerDoc("v1", new Microsoft.OpenApi.OpenApiInfo
                 {
                     Title = "Bump API",
                     Version = "v1",
@@ -342,31 +342,27 @@ namespace Bump.Api
 
                         Per-API-key fixed-window buckets. 429 responses include `Retry-After`.
                         """,
-                    Contact = new Microsoft.OpenApi.Models.OpenApiContact
+                    Contact = new Microsoft.OpenApi.OpenApiContact
                     {
                         Name = "Bump",
                         Url = new Uri("https://github.com/")
                     }
                 });
 
-                var bearerScheme = new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+                options.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.OpenApiSecurityScheme
                 {
                     Name = "Authorization",
-                    Type = Microsoft.OpenApi.Models.SecuritySchemeType.Http,
+                    Type = Microsoft.OpenApi.SecuritySchemeType.Http,
                     Scheme = "bearer",
                     BearerFormat = "Opaque",
-                    In = Microsoft.OpenApi.Models.ParameterLocation.Header,
-                    Description = "Enter the API key (without the 'Bearer ' prefix).",
-                    Reference = new Microsoft.OpenApi.Models.OpenApiReference
-                    {
-                        Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,
-                        Id = "Bearer"
-                    }
-                };
-                options.AddSecurityDefinition("Bearer", bearerScheme);
-                options.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
+                    In = Microsoft.OpenApi.ParameterLocation.Header,
+                    Description = "Enter the API key (without the 'Bearer ' prefix)."
+                });
+                // A requirement names its scheme by reference into the document
+                // being built, so it is created per document.
+                options.AddSecurityRequirement(document => new Microsoft.OpenApi.OpenApiSecurityRequirement
                 {
-                    { bearerScheme, Array.Empty<string>() }
+                    [new Microsoft.OpenApi.OpenApiSecuritySchemeReference("Bearer", document)] = []
                 });
 
                 options.OperationFilter<IdempotencyKeyOperationFilter>();

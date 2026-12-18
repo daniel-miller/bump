@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc.Controllers;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace Bump.Api;
@@ -20,7 +20,7 @@ public sealed class IdempotencyKeyOperationFilter : IOperationFilter
 
         if (!hasMarker) return;
 
-        operation.Parameters ??= new List<OpenApiParameter>();
+        operation.Parameters ??= new List<IOpenApiParameter>();
         operation.Parameters.Add(new OpenApiParameter
         {
             Name = "Idempotency-Key",
@@ -32,7 +32,7 @@ public sealed class IdempotencyKeyOperationFilter : IOperationFilter
                 "response. Reusing a key with a different body returns 422.",
             Schema = new OpenApiSchema
             {
-                Type = "string",
+                Type = JsonSchemaType.String,
                 MaxLength = 255
             }
         });

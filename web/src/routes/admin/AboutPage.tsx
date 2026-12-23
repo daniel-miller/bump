@@ -55,7 +55,6 @@ interface RegistryInfo {
   openProblemsDistinct24h: number;
   problemReports24h: number;
   problemReports7d: number;
-  accounts: number;
   activeAnnouncements: number;
   probeEvents24h: number;
 }
@@ -239,7 +238,6 @@ export function AboutPage() {
           <Stat label="Problem reports (7d)" value={registry.problemReports7d} />
           <Stat label="Probe events (24h)" value={registry.probeEvents24h} />
           <Stat label="Active announcements" value={registry.activeAnnouncements} />
-          <Stat label="Accounts" value={registry.accounts} />
         </CardContent>
       </Card>
     </div>

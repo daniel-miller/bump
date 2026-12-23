@@ -6,10 +6,8 @@
 // point a build at an API mounted somewhere else.
 export const apiBase = (import.meta.env.VITE_API_BASE_URL ?? "/api") as string;
 
-function getCookie(name: string): string | null {
-  const match = document.cookie.match(new RegExp("(^|; )" + name + "=([^;]*)"));
-  return match ? decodeURIComponent(match[2]) : null;
-}
+/** Where the browser goes to sign in. A page it visits, not a request this app makes. */
+export const signInUrl = `${apiBase}/auth/sign-in`;
 
 export class ApiError extends Error {
   status: number;
@@ -40,8 +38,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (init.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  const csrf = getCookie("bump_csrf");
-  if (csrf) headers.set("X-Bump-Csrf", csrf);
+  // The API makes no change with an operator's session unless this header is there. Another
+  // site cannot add it to a request it starts in this browser, so the session cannot be borrowed.
+  if ((init.method ?? "GET").toUpperCase() !== "GET") headers.set("X-Bump-Request", "1");
 
   const res = await fetch(apiBase + path, {
     ...init,

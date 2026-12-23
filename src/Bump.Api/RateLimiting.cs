@@ -26,7 +26,6 @@ public static class RateLimiting
     public const string AppsPolicy = "apps";
     public const string ProblemsPolicy = "problems";
     public const string AuthPolicy = "auth";
-    public const string AuthLoginPolicy = "auth-login";
     public const string StatusPolicy = "status";
     public const string SubscribePolicy = "subscribe";
 
@@ -41,7 +40,6 @@ public static class RateLimiting
         Validate(nameof(limits.Apps), limits.Apps);
         Validate(nameof(limits.Problems), limits.Problems);
         Validate(nameof(limits.Auth), limits.Auth);
-        Validate(nameof(limits.AuthLogin), limits.AuthLogin);
         Validate(nameof(limits.Subscribe), limits.Subscribe);
         Validate(nameof(limits.Status), limits.Status);
 
@@ -102,7 +100,8 @@ public static class RateLimiting
                         AutoReplenishment = true
                     }));
 
-            // /api/auth/* — small bucket per IP to blunt brute-force.
+            // /api/auth/sign-in and /ticket - small bucket per IP, since each
+            // ticket costs a call to the broker.
             options.AddPolicy(AuthPolicy, httpContext =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? AnonymousPartition,
@@ -110,21 +109,6 @@ public static class RateLimiting
                     {
                         PermitLimit = limits.Auth.PermitLimit,
                         Window = limits.Auth.Window,
-                        QueueLimit = 0,
-                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-                        AutoReplenishment = true
-                    }));
-
-            // /api/auth/login — even tighter cap to blunt credential
-            // stuffing. Per-account lockout in AuthController complements
-            // this for accounts the attacker has actually targeted.
-            options.AddPolicy(AuthLoginPolicy, httpContext =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? AnonymousPartition,
-                    factory: _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = limits.AuthLogin.PermitLimit,
-                        Window = limits.AuthLogin.Window,
                         QueueLimit = 0,
                         QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
                         AutoReplenishment = true
@@ -167,8 +151,7 @@ public static class RateLimiting
     /// <summary>
     /// What a rejected caller reads. Only the apps and problems limits are keyed by
     /// a bearer token; every other limit meets a person or a browser on a shared IP
-    /// address, who holds no API key. The sign-in form used to tell an admin who
-    /// mistyped a password five times that their API key was over its limit.
+    /// address, who holds no API key.
     /// </summary>
     public static string RejectionDetail(string? policy, TimeSpan? retryAfter)
     {
@@ -177,8 +160,7 @@ public static class RateLimiting
         {
             AppsPolicy or ProblemsPolicy =>
                 "The rate limit for your API key has been exceeded. Retry after the interval indicated in the Retry-After header.",
-            AuthLoginPolicy => $"Too many sign-in attempts from this network. Try again {wait}.",
-            AuthPolicy => $"Too many account requests from this network. Try again {wait}.",
+            AuthPolicy => $"Too many sign-in attempts from this network. Try again {wait}.",
             SubscribePolicy => $"Too many subscription requests from this network. Try again {wait}.",
             _ => $"Too many requests from this network. Try again {wait}.",
         };

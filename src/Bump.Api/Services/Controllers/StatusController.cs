@@ -1,4 +1,4 @@
-using Bump.Api.Auth;
+using Bump.Api.Operators;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json.Linq;
@@ -14,24 +14,24 @@ public sealed class StatusController : ControllerBase
     private readonly StatusComposer _composer;
     private readonly AnnouncementRepository _ann;
     private readonly OwnerRepository _owners;
-    private readonly ITimezoneResolver _tz;
+    private readonly ServerTimeZone _zone;
 
-    public StatusController(StatusComposer composer, AnnouncementRepository ann, OwnerRepository owners, ITimezoneResolver tz)
+    public StatusController(StatusComposer composer, AnnouncementRepository ann, OwnerRepository owners, ServerTimeZone zone)
     {
         _composer = composer;
         _ann = ann;
         _owners = owners;
-        _tz = tz;
+        _zone = zone;
     }
 
     /// <summary>Aggregate status payload covering every owner.</summary>
-    /// <remarks>Admins only, because it names every owner and service. Set <c>excludePaused=true</c>
+    /// <remarks>Operators only, because it names every owner and service. Set <c>excludePaused=true</c>
     /// to omit paused services from the response.</remarks>
     [HttpGet(Name = "getGlobalStatus")]
-    [Authorize(AuthenticationSchemes = SessionAuthHandler.SchemeName, Roles = "admin")]
+    [Authorize(Policy = OperatorAuthenticationHandler.Policy)]
     public async Task<IActionResult> Get([FromQuery] bool excludePaused = false, CancellationToken ct = default)
     {
-        var tz = await _tz.ResolveAsync(HttpContext.User, ct);
+        var tz = _zone.PostgresName;
         var payload = await _composer.ComposeAsync(null, excludePaused, tz, ct);
         return Ok(payload);
     }
@@ -44,7 +44,7 @@ public sealed class StatusController : ControllerBase
     {
         var owner = await _owners.GetByHandleAsync(handle, ct);
         if (owner is null) return NotFound();
-        var tz = await _tz.ResolveAsync(HttpContext.User, ct);
+        var tz = _zone.PostgresName;
         var payload = await _composer.ComposeAsync(owner, excludePaused, tz, ct);
         return Ok(payload);
     }

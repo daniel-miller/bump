@@ -1,4 +1,4 @@
-using Bump.Api.Auth;
+using Bump.Api.Operators;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -7,7 +7,7 @@ namespace Bump.Api.Controllers;
 [ApiController]
 [Route("admin/servers")]
 [Tags("Servers")]
-[Authorize(AuthenticationSchemes = SessionAuthHandler.SchemeName, Roles = "admin")]
+[Authorize(Policy = OperatorAuthenticationHandler.Policy)]
 public sealed class AdminServersController : ControllerBase
 {
     private readonly ServerRepository _repo;

@@ -64,11 +64,11 @@ export interface StatusResponse {
   announcements: AnnouncementPayload[];
 }
 
-export interface MeResponse {
-  userId: string;
+export interface Session {
   email: string;
-  fullName: string;
-  timezone: string;
-  totpEnabled: boolean;
-  ipAddress: string | null;
+  /** The company signed in with. Empty for a workstation's own sign-in. */
+  company: string;
+  /** Whether the person is on the list, and so sees everything. No access otherwise. */
+  isOperator: boolean;
+  environment: string;
 }

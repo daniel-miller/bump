@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
-using Bump.Api.Auth;
+using Bump.Api.Operators;
 using Dapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,7 +12,7 @@ namespace Bump.Api.Controllers;
 [ApiController]
 [Route("admin/about")]
 [Tags("About")]
-[Authorize(AuthenticationSchemes = SessionAuthHandler.SchemeName, Roles = "admin")]
+[Authorize(Policy = OperatorAuthenticationHandler.Policy)]
 public sealed class AdminAboutController : ControllerBase
 {
     private const string RepositoryUrl = "https://github.com/daniel-miller/bump";
@@ -103,7 +103,6 @@ public sealed class AdminAboutController : ControllerBase
                   WHERE problem_reported_at >= now() - interval '24 hours')                                   AS ProblemReports24h,
                 (SELECT count(*) FROM problem
                   WHERE problem_reported_at >= now() - interval '7 days') AS ProblemReports7d,
-                (SELECT count(*) FROM account)                            AS Accounts,
                 (SELECT count(*) FROM announcement
                   WHERE (announcement_publish_at IS NULL OR announcement_publish_at <= now())
                     AND (announcement_auto_hide_at IS NULL OR announcement_auto_hide_at > now()))              AS ActiveAnnouncements,
@@ -132,7 +131,6 @@ public sealed class AdminAboutController : ControllerBase
             OpenProblemsDistinct24h: counts.OpenProblemsDistinct24h,
             ProblemReports24h: counts.ProblemReports24h,
             ProblemReports7d: counts.ProblemReports7d,
-            Accounts: counts.Accounts,
             ActiveAnnouncements: counts.ActiveAnnouncements,
             ProbeEvents24h: counts.ProbeEvents24h
         );
@@ -187,7 +185,6 @@ public sealed class AdminAboutController : ControllerBase
         public long OpenProblemsDistinct24h { get; set; }
         public long ProblemReports24h { get; set; }
         public long ProblemReports7d { get; set; }
-        public long Accounts { get; set; }
         public long ActiveAnnouncements { get; set; }
         public long ProbeEvents24h { get; set; }
     }
@@ -250,7 +247,6 @@ public sealed record RegistryInfo(
     long OpenProblemsDistinct24h,
     long ProblemReports24h,
     long ProblemReports7d,
-    long Accounts,
     long ActiveAnnouncements,
     long ProbeEvents24h
 );

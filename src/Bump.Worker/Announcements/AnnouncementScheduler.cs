@@ -78,7 +78,7 @@ public sealed class AnnouncementScheduler : BackgroundService
                    announcement_auto_hide_at           AS AutoHideAt,
                    announcement_can_notify_subscribers AS NotifySubscribers,
                    announcement_dispatched_at          AS DispatchedAt,
-                   creator_account_id                  AS CreatedBy,
+                   announcement_created_by             AS CreatedBy,
                    announcement_created_at             AS CreatedAt,
                    announcement_updated_at             AS UpdatedAt
               FROM announcement

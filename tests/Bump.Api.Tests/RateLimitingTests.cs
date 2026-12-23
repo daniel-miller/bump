@@ -1,8 +1,7 @@
 namespace Bump.Api.Tests;
 
 // A rejected caller is told about the limit it actually hit. Only the apps and
-// problems limits are keyed by an API key; a person at the sign-in form holds
-// none, and used to be told theirs was over its limit.
+// problems limits are keyed by an API key; a person signing in holds none.
 public class RateLimitingTests
 {
     [Fact]
@@ -10,13 +9,13 @@ public class RateLimitingTests
     {
         Assert.Equal(
             "Too many sign-in attempts from this network. Try again in 14 minutes.",
-            RateLimiting.RejectionDetail(RateLimiting.AuthLoginPolicy, TimeSpan.FromSeconds(13 * 60 + 5)));
+            RateLimiting.RejectionDetail(RateLimiting.AuthPolicy, TimeSpan.FromSeconds(13 * 60 + 5)));
     }
 
     [Fact]
     public void SignIn_NeverMentionsAnApiKey()
     {
-        Assert.DoesNotContain("API key", RateLimiting.RejectionDetail(RateLimiting.AuthLoginPolicy, null));
+        Assert.DoesNotContain("API key", RateLimiting.RejectionDetail(RateLimiting.AuthPolicy, null));
     }
 
     [Theory]

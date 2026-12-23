@@ -1,4 +1,4 @@
-using Bump.Api.Auth;
+using Bump.Api.Operators;
 using Bump.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,7 +9,7 @@ namespace Bump.Api.Controllers;
 [ApiController]
 [Route("admin/apps")]
 [Tags("Apps")]
-[Authorize(AuthenticationSchemes = SessionAuthHandler.SchemeName, Roles = "admin")]
+[Authorize(Policy = OperatorAuthenticationHandler.Policy)]
 public sealed class AdminAppsController : ControllerBase
 {
     private readonly AppRepository _repo;
@@ -21,7 +21,7 @@ public sealed class AdminAppsController : ControllerBase
         _owners = owners;
     }
 
-    /// <summary>List every registered app for the admin UI. Session+admin authenticated; mirrors the bearer-keyed <c>GET /api/apps</c>.</summary>
+    /// <summary>List every registered app for the admin UI. Needs an operator's session; mirrors the bearer-keyed <c>GET /api/apps</c>.</summary>
     [HttpGet("", Name = "adminListApps")]
     [ProducesResponseType(typeof(IEnumerable<AppResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> List()
@@ -30,7 +30,7 @@ public sealed class AdminAppsController : ControllerBase
         return JsonResults.Ok(records.Select(AppResponse.From), ignoreNulls: true).AsAction();
     }
 
-    /// <summary>Fetch a single app by its handle for the admin UI. Session+admin authenticated; mirrors the bearer-keyed <c>GET /api/apps/{handle}</c>.</summary>
+    /// <summary>Fetch a single app by its handle for the admin UI. Needs an operator's session; mirrors the bearer-keyed <c>GET /api/apps/{handle}</c>.</summary>
     [HttpGet("{handle}", Name = "adminGetApp")]
     [ProducesResponseType(typeof(AppResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -42,7 +42,7 @@ public sealed class AdminAppsController : ControllerBase
             : JsonResults.Ok(AppResponse.From(record), ignoreNulls: true).AsAction();
     }
 
-    /// <summary>Update an app's handle, name, version, owner, and aliases. Session+admin authenticated.</summary>
+    /// <summary>Update an app's handle, name, version, owner, and aliases. Needs an operator's session.</summary>
     /// <remarks>Omit <c>owner</c> or <c>aliases</c> to leave them unchanged. An alias is a former handle still accepted from reporters, and may not be any other app's handle or alias.</remarks>
     [HttpPatch("{handle}", Name = "adminUpdateApp")]
     [ProducesResponseType(typeof(AppResponse), StatusCodes.Status200OK)]

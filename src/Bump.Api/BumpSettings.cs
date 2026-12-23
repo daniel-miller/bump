@@ -81,18 +81,6 @@ public sealed class AnnouncementsSettings
 }
 
 /// <summary>
-/// <c>Bump:Api:Security:Tokens</c>. Lifetimes for the single-use tokens mailed to a user.
-/// </summary>
-public sealed class TokenSettings
-{
-    /// <summary>Hours a password-reset link stays valid.</summary>
-    public int PasswordResetHours { get; set; } = 1;
-
-    /// <summary>Hours an email-change confirmation link stays valid.</summary>
-    public int EmailChangeHours { get; set; } = 1;
-}
-
-/// <summary>
 /// <c>Bump:Api:RateLimits</c>. One entry per policy in <see cref="RateLimiting"/>.
 /// </summary>
 /// <remarks>
@@ -109,11 +97,8 @@ public sealed class RateLimitSettings
     /// <summary><c>/api/problems</c>, partitioned by bearer token.</summary>
     public RateLimitPolicySettings Problems { get; set; } = new() { PermitLimit = 600, WindowMinutes = 1 };
 
-    /// <summary><c>/api/auth/**</c>, partitioned by IP.</summary>
+    /// <summary><c>/api/auth/sign-in</c> and <c>/api/auth/ticket</c>, partitioned by IP.</summary>
     public RateLimitPolicySettings Auth { get; set; } = new() { PermitLimit = 10, WindowMinutes = 5 };
-
-    /// <summary><c>/api/auth/login</c>, partitioned by IP.</summary>
-    public RateLimitPolicySettings AuthLogin { get; set; } = new() { PermitLimit = 5, WindowMinutes = 15 };
 
     /// <summary>Public subscribe, partitioned by IP.</summary>
     public RateLimitPolicySettings Subscribe { get; set; } = new() { PermitLimit = 3, WindowMinutes = 10 };

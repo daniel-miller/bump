@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using Bump.Api.Auth;
+using Bump.Api.Operators;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -8,7 +8,7 @@ namespace Bump.Api.Services.Controllers;
 [ApiController]
 [Route("admin/outages")]
 [Tags("Outages")]
-[Authorize(AuthenticationSchemes = SessionAuthHandler.SchemeName, Roles = "admin")]
+[Authorize(Policy = OperatorAuthenticationHandler.Policy)]
 public sealed class OutagesController : ControllerBase
 {
     private readonly OutageRepository _outages;
@@ -41,7 +41,7 @@ public sealed class OutagesController : ControllerBase
         {
             return JsonResults.UnprocessableEntity("Invalid title", "Title is required, 1-200 characters.").AsAction();
         }
-        var outage = await _outages.CreateAsync(req.ServiceId, req.Title, req.Region, req.RootCause, autoCreated: false, createdBy: CurrentUserId(), ct);
+        var outage = await _outages.CreateAsync(req.ServiceId, req.Title, req.Region, req.RootCause, autoCreated: false, createdBy: CurrentOperator(), ct);
         return Created($"{Request.PathBase}/admin/outages/{outage.OutageId}", outage);
     }
 
@@ -100,7 +100,7 @@ public sealed class OutagesController : ControllerBase
         }
         var outage = await _outages.GetByIdAsync(id, ct);
         if (outage is null) return NotFound();
-        var update = await _outages.AppendUpdateAsync(id, req.Status, req.Message, req.Published, CurrentUserId(), ct);
+        var update = await _outages.AppendUpdateAsync(id, req.Status, req.Message, req.Published, CurrentOperator(), ct);
         return Created($"{Request.PathBase}/admin/outages/{id}/updates/{update.UpdateId}", update);
     }
 
@@ -119,7 +119,7 @@ public sealed class OutagesController : ControllerBase
         }
         var outage = await _outages.GetByIdAsync(id, ct);
         if (outage is null) return NotFound();
-        await _outages.AppendUpdateAsync(id, OutageStatuses.Resolved, req.Message, published: true, createdBy: CurrentUserId(), ct);
+        await _outages.AppendUpdateAsync(id, OutageStatuses.Resolved, req.Message, published: true, createdBy: CurrentOperator(), ct);
         return NoContent();
     }
 
@@ -132,9 +132,5 @@ public sealed class OutagesController : ControllerBase
         return NoContent();
     }
 
-    private Guid? CurrentUserId()
-    {
-        var s = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        return Guid.TryParse(s, out var id) ? id : null;
-    }
+    private string? CurrentOperator() => User.FindFirstValue(OperatorAuthenticationHandler.EmailClaim);
 }

@@ -20,11 +20,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useAuth } from "@/hooks/useAuth";
+import { Gate } from "@/components/Gate";
+import { useSession } from "@/hooks/useSession";
+import { useSignOut } from "@/hooks/useSignOut";
 import { useTheme } from "@/hooks/useTheme";
-import { api, apiBase } from "@/lib/api";
-import { useQueryClient } from "@tanstack/react-query";
-import { Link, NavLink, Navigate, Outlet, useNavigate } from "react-router";
+import { apiBase, problemMessage } from "@/lib/api";
+import { Link, NavLink, Outlet } from "react-router";
 
 const navItems = [
   { to: "/dashboard", label: "Dashboard", icon: "fa-gauge" },
@@ -56,26 +57,16 @@ function AppSidebar({ className }: { className?: string }) {
   );
 }
 
-function UserMenu({
-  fullName,
-  email,
-  ipAddress,
-}: {
-  fullName: string;
-  email: string;
-  ipAddress?: string | null;
-}) {
+function UserMenu({ email }: { email: string }) {
   const { theme, toggle } = useTheme();
-  const nav = useNavigate();
-  const qc = useQueryClient();
-  const displayName = fullName || email;
+  const signOut = useSignOut();
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="h-8 gap-1.5 px-2">
           <i className="fa-sharp fa-regular fa-circle-user" aria-hidden="true" />
-          <span className="hidden max-w-40 truncate sm:inline">{displayName}</span>
+          <span className="hidden max-w-40 truncate sm:inline">{email}</span>
           <i
             className="fa-sharp fa-regular fa-chevron-down text-xs opacity-60"
             aria-hidden="true"
@@ -83,30 +74,7 @@ function UserMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel className="font-normal">
-          <div className="truncate font-medium">{displayName}</div>
-          <div className="text-muted-foreground truncate text-xs font-normal">
-            {email.toLowerCase()}
-          </div>
-          {ipAddress && (
-            <div className="text-muted-foreground truncate font-mono text-xs font-normal">
-              {ipAddress}
-            </div>
-          )}
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link to="/account">
-            <i className="fa-sharp fa-regular fa-circle-user fa-fw" aria-hidden="true" />
-            <span className="flex-1">Account</span>
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/security">
-            <i className="fa-sharp fa-regular fa-shield-check fa-fw" aria-hidden="true" />
-            <span className="flex-1">Security</span>
-          </Link>
-        </DropdownMenuItem>
+        <DropdownMenuLabel className="truncate font-medium">{email}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={toggle}>
           <i
@@ -118,13 +86,7 @@ function UserMenu({
           </span>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onSelect={async () => {
-            await api("/auth/logout", { method: "POST" });
-            await qc.invalidateQueries({ queryKey: ["auth", "me"] });
-            nav("/login");
-          }}
-        >
+        <DropdownMenuItem onSelect={() => void signOut()}>
           <i className="fa-sharp fa-regular fa-arrow-right-from-bracket fa-fw" aria-hidden="true" />
           <span className="flex-1">Sign out</span>
         </DropdownMenuItem>
@@ -165,10 +127,21 @@ function HelpMenu() {
 }
 
 export function AppShell() {
-  const { user, loading } = useAuth();
+  const session = useSession();
 
-  if (loading) return <div className="text-muted-foreground p-8">Loading...</div>;
-  if (!user) return <Navigate to="/login" replace />;
+  if (session.isPending) return <div className="text-muted-foreground p-8">Loading...</div>;
+  if (session.isError)
+    return (
+      <div className="space-y-4 p-8">
+        <p className="text-danger text-sm">
+          Couldn't check your sign-in. {problemMessage(session.error)}
+        </p>
+        <Button variant="outline" onClick={() => void session.refetch()}>
+          Try again
+        </Button>
+      </div>
+    );
+  if (!session.data?.isOperator) return <Gate session={session.data} />;
 
   return (
     <Shell>
@@ -186,7 +159,7 @@ export function AppShell() {
             Bump
           </Link>
           <div className="ml-auto flex items-center gap-1">
-            <UserMenu fullName={user.fullName} email={user.email} ipAddress={user.ipAddress} />
+            <UserMenu email={session.data.email} />
             <HelpMenu />
           </div>
         </Topbar>

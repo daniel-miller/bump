@@ -1,4 +1,4 @@
-using Bump.Api.Auth;
+using Bump.Api.Operators;
 using Bump.Api.Mail;
 using Bump.Api.Mail.MailTemplates;
 using Microsoft.AspNetCore.Authorization;
@@ -10,7 +10,7 @@ namespace Bump.Api.Services.Controllers;
 [ApiController]
 [Route("admin/owners")]
 [Tags("Owners")]
-[Authorize(AuthenticationSchemes = SessionAuthHandler.SchemeName, Roles = "admin")]
+[Authorize(Policy = OperatorAuthenticationHandler.Policy)]
 public sealed class OwnersController : ControllerBase
 {
     private readonly OwnerRepository _owners;

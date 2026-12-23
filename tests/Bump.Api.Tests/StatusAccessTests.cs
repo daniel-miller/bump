@@ -1,12 +1,12 @@
 using System.Reflection;
-using Bump.Api.Auth;
+using Bump.Api.Operators;
 using Bump.Api.Services;
 using Bump.Api.Services.Controllers;
 using Microsoft.AspNetCore.Authorization;
 
 namespace Bump.Api.Tests;
 
-// The global status names every owner and service, so only an admin may read it. An owner's board
+// The global status names every owner and service, so only an operator may read it. An owner's board
 // is public, so it stays reachable without a session.
 public class StatusAccessTests
 {
@@ -14,13 +14,12 @@ public class StatusAccessTests
         typeof(StatusController).GetMethod(action)!.GetCustomAttribute<AuthorizeAttribute>();
 
     [Fact]
-    public void TheGlobalStatus_NeedsAnAdminSession()
+    public void TheGlobalStatus_NeedsAnOperator()
     {
         var authorize = AuthorizeOn(nameof(StatusController.Get));
 
         Assert.NotNull(authorize);
-        Assert.Equal("admin", authorize.Roles);
-        Assert.Equal(SessionAuthHandler.SchemeName, authorize.AuthenticationSchemes);
+        Assert.Equal(OperatorAuthenticationHandler.Policy, authorize.Policy);
     }
 
     [Theory]

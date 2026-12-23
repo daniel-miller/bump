@@ -22,7 +22,7 @@ public interface IMailClient
 }
 
 /// <summary>
-/// One email to one person. The tag names the kind of email, such as <c>PasswordReset</c>, and
+/// One email to one person. The tag names the kind of email, such as <c>SubscriberConfirm</c>, and
 /// Clip shows it beside the dispatch.
 /// </summary>
 public sealed class MailMessage

@@ -1,4 +1,3 @@
-using Bump.Api.Auth;
 using Bump.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -8,7 +7,6 @@ namespace Bump.Api.Controllers;
 
 [ApiController]
 [ApiKeyAuthorize]
-[BypassCsrf]
 [EnableRateLimiting(RateLimiting.AppsPolicy)]
 [Route("apps")]
 [Tags("Apps")]

@@ -212,6 +212,7 @@ CREATE TABLE public.announcement (
     announcement_publish_at timestamp with time zone NOT NULL,
     announcement_auto_hide_at timestamp with time zone,
     announcement_dispatched_at timestamp with time zone,
+    announcement_created_by character varying(254),
     CONSTRAINT ck_announcement_type CHECK (((announcement_type)::text = ANY (ARRAY[('info'::character varying)::text, ('warning'::character varying)::text, ('maintenance'::character varying)::text])))
 );
 
@@ -376,6 +377,7 @@ CREATE TABLE public.outage (
     outage_started_at timestamp with time zone DEFAULT now() NOT NULL,
     outage_resolved_at timestamp with time zone,
     outage_updated_at timestamp with time zone,
+    outage_created_by character varying(254),
     CONSTRAINT ck_outage_status CHECK (((outage_status)::text = ANY (ARRAY[('investigating'::character varying)::text, ('identified'::character varying)::text, ('monitoring'::character varying)::text, ('resolved'::character varying)::text])))
 );
 
@@ -412,6 +414,7 @@ CREATE TABLE public.outage_update (
     outage_update_is_published boolean DEFAULT true NOT NULL,
     creator_account_id uuid,
     outage_update_created_at timestamp with time zone DEFAULT now() NOT NULL,
+    outage_update_created_by character varying(254),
     CONSTRAINT ck_outage_update_status CHECK (((outage_update_status)::text = ANY (ARRAY[('investigating'::character varying)::text, ('identified'::character varying)::text, ('monitoring'::character varying)::text, ('resolved'::character varying)::text])))
 );
 

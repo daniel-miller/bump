@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using Bump.Api.Auth;
+using Bump.Api.Operators;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -8,7 +8,7 @@ namespace Bump.Api.Services.Controllers;
 [ApiController]
 [Route("admin/announcements")]
 [Tags("Announcements")]
-[Authorize(AuthenticationSchemes = SessionAuthHandler.SchemeName, Roles = "admin")]
+[Authorize(Policy = OperatorAuthenticationHandler.Policy)]
 public sealed class AnnouncementsController : ControllerBase
 {
     private static readonly HashSet<string> ValidTypes = new(StringComparer.Ordinal) { "info", "warning", "maintenance" };
@@ -59,7 +59,7 @@ public sealed class AnnouncementsController : ControllerBase
         if (autoHideAt is { } hide && hide <= publish)
             return JsonResults.UnprocessableEntity("Invalid auto-hide time", "The auto-hide time must be after the publish time.").AsAction();
 
-        var a = await _ann.CreateAsync(req.OwnerId, req.Title, req.Type, req.Content, publish, autoHideAt, req.NotifySubscribers, CurrentUserId(), ct);
+        var a = await _ann.CreateAsync(req.OwnerId, req.Title, req.Type, req.Content, publish, autoHideAt, req.NotifySubscribers, CurrentOperator(), ct);
         return Created($"{Request.PathBase}/admin/announcements/{a.AnnouncementId}", View(a));
     }
 
@@ -130,9 +130,5 @@ public sealed class AnnouncementsController : ControllerBase
         return null;
     }
 
-    private Guid? CurrentUserId()
-    {
-        var s = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        return Guid.TryParse(s, out var id) ? id : null;
-    }
+    private string? CurrentOperator() => User.FindFirstValue(OperatorAuthenticationHandler.EmailClaim);
 }

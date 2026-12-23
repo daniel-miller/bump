@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-If you believe you have found a security vulnerability in Bump — including any issue affecting authentication, sessions, CSRF, two-factor authentication, password reset, email change, rate limiting, the SSRF guard on monitor probes, or any other security-sensitive surface — please report it privately.
+If you believe you have found a security vulnerability in Bump — including any issue affecting authentication, single sign-on, sessions, CSRF, rate limiting, the SSRF guard on monitor probes, or any other security-sensitive surface — please report it privately.
 
 **Report privately on GitHub:** [open a private vulnerability report](https://github.com/daniel-miller/bump/security/advisories/new). Only the maintainer can read it.
 
@@ -27,11 +27,11 @@ In scope:
 - The code in this repository (`Bump.Api`, `Bump.Sdk`, `Bump.Worker`, and the `web/` SPA).
 - The HTTP API surface under `/api/**`, including authentication, session, and CSRF behavior.
 - The monitor probe path, including SSRF and DNS-rebinding considerations.
-- Subscriber confirmation, unsubscribe, and email-change flows.
+- Subscriber confirmation and unsubscribe flows.
 
 Out of scope:
 
-- Third-party services Bump integrates with (Pushover, and Mailgun as Clip's courier). Report those to their respective vendors. Clip, the mail broker Bump sends through, lives in its own repository (`daniel-miller/clip`).
+- Third-party services Bump integrates with (Pushover, and Mailgun as Clip's courier). Report those to their respective vendors. Clip, the mail broker Bump sends through, and the SAML broker its operators sign in through live in their own repositories (`daniel-miller/clip` and `daniel-miller/sso`).
 - Issues that require a pre-compromised host, account, or network position with no realistic path from an external attacker.
 - Self-XSS, missing security headers without a demonstrated impact, or volumetric DoS without an amplification primitive.
 - Findings produced solely by automated scanners without a working proof of concept.

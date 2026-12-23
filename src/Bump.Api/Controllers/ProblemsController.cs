@@ -1,4 +1,3 @@
-using Bump.Api.Auth;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -6,7 +5,6 @@ namespace Bump.Api.Controllers;
 
 [ApiController]
 [ProblemsAuthorize]
-[BypassCsrf]
 [EnableRateLimiting(RateLimiting.ProblemsPolicy)]
 [Route("problems")]
 [Tags("Problems")]

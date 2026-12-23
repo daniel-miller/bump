@@ -24,7 +24,8 @@ public class ClipMailTests
     public async Task An_email_goes_to_Clip_as_a_sealed_dispatch_of_one()
     {
         var clip = new FakeClip("queued");
-        await Client(clip).SendAsync(PasswordReset.Build("ana@example.org", "https://bump.example/reset?t=1"));
+        await Client(clip).SendAsync(SubscriberConfirm.Build(
+            "ana@example.org", "Acme", "https://bump.example/confirm?t=1", "https://bump.example/unsubscribe?t=1"));
 
         var request = Assert.Single(clip.Requests);
         Assert.Equal("https://clip.example/api/dispatches", request.Uri);
@@ -32,8 +33,8 @@ public class ClipMailTests
 
         var body = request.Body;
         Assert.True(Guid.TryParse((string?)body["dispatchId"], out _));
-        Assert.Equal("PasswordReset", (string?)body["label"]);
-        Assert.Equal("PasswordReset", (string?)body["tag"]);
+        Assert.Equal("SubscriberConfirm", (string?)body["label"]);
+        Assert.Equal("SubscriberConfirm", (string?)body["tag"]);
         Assert.True((bool?)body["sealed"]);
         Assert.Equal("mail.example.org", (string?)body["sender"]!["domain"]);
         Assert.Equal("Bump", (string?)body["sender"]!["fromName"]);
@@ -42,7 +43,7 @@ public class ClipMailTests
         var recipient = Assert.Single(body["recipients"]!.AsArray())!;
         Assert.True(Guid.TryParse((string?)recipient["deliveryId"], out _));
         Assert.Equal("ana@example.org", (string?)recipient["to"]);
-        Assert.Contains("https://bump.example/reset?t=1", (string?)recipient["text"]);
+        Assert.Contains("https://bump.example/confirm?t=1", (string?)recipient["text"]);
         Assert.Null(recipient["html"]);
     }
 
@@ -53,7 +54,7 @@ public class ClipMailTests
     [InlineData("shredded")]
     public async Task An_email_Clip_took_counts_as_sent(string status)
     {
-        await Client(new FakeClip(status)).SendAsync(TestEmail.Build("ana@example.org"));
+        await Client(new FakeClip(status)).SendAsync(AnnouncementPublished.Build("ana@example.org", "Acme", "t", "c", "u"));
     }
 
     [Theory]
@@ -63,7 +64,7 @@ public class ClipMailTests
     public async Task An_email_Clip_did_not_send_throws(string status)
     {
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            Client(new FakeClip(status)).SendAsync(TestEmail.Build("ana@example.org")));
+            Client(new FakeClip(status)).SendAsync(AnnouncementPublished.Build("ana@example.org", "Acme", "t", "c", "u")));
 
         Assert.Contains(status, ex.Message);
     }
@@ -77,7 +78,7 @@ public class ClipMailTests
             """{"title":"One or more validation errors occurred.","status":400,"errors":{"sender.fromAddress":["The From address must be at mail.example.org."]}}""");
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            Client(clip).SendAsync(TestEmail.Build("ana@example.org")));
+            Client(clip).SendAsync(AnnouncementPublished.Build("ana@example.org", "Acme", "t", "c", "u")));
 
         Assert.Contains("sender.fromAddress: The From address must be at mail.example.org.", ex.Message);
         Assert.Single(clip.Requests);
@@ -127,8 +128,8 @@ public class ClipMailTests
         var clip = new FakeClip("queued");
         var mixed = new[]
         {
-            TestEmail.Build("ana@example.org"),
-            PasswordReset.Build("ben@example.org", "https://bump.example/reset"),
+            AnnouncementPublished.Build("ana@example.org", "Acme", "t", "c", "u"),
+            SubscriberAdded.Build("ben@example.org", "Acme", "https://bump.example/boards/acme", "u"),
         };
 
         await Assert.ThrowsAsync<ArgumentException>(() => Client(clip).SendAllAsync(mixed));
@@ -150,7 +151,7 @@ public class ClipMailTests
         var clip = new FakeClip("queued");
         var client = Client(clip, new ClipOptions());
 
-        await client.SendAsync(TestEmail.Build("ana@example.org"));
+        await client.SendAsync(AnnouncementPublished.Build("ana@example.org", "Acme", "t", "c", "u"));
         await client.SendAllAsync([AnnouncementPublished.Build("ana@example.org", "Acme", "t", "c", "u")]);
 
         Assert.Empty(clip.Requests);
@@ -162,7 +163,7 @@ public class ClipMailTests
     public async Task A_server_error_is_retried_as_the_same_dispatch()
     {
         var clip = new FakeClip("queued") { FailFirst = HttpStatusCode.ServiceUnavailable };
-        await Client(clip).SendAsync(TestEmail.Build("ana@example.org"));
+        await Client(clip).SendAsync(AnnouncementPublished.Build("ana@example.org", "Acme", "t", "c", "u"));
 
         Assert.Equal(2, clip.Requests.Count);
         Assert.Equal((string?)clip.Requests[0].Body["dispatchId"], (string?)clip.Requests[1].Body["dispatchId"]);

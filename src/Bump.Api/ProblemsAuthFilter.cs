@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
-using Bump.Api.Auth;
+using Bump.Api.Operators;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -16,11 +16,12 @@ namespace Bump.Api;
 ///   2. A read key, any entry of <c>Bump:Api:Problems:ReadSecrets</c>. Safe methods only, so an
 ///      unattended reader (a monitor, an agent) can list and fetch problems but never resolve or
 ///      delete them.
-///   3. A session cookie (the React admin UI), which may do everything.
+///   3. An operator's session (the React admin UI), which may do everything. A person who is
+///      signed in and not on the list of operators gets 403.
 /// A key that is valid but used outside its job answers 403, not 401, so the caller can tell a
 /// wrong key from a key doing the wrong thing. Comparisons are fixed-time.
 /// </summary>
-public sealed class ProblemsAuthFilter : IAsyncAuthorizationFilter
+public sealed class ProblemsAuthFilter : IAuthorizationFilter
 {
     private const string BearerPrefix = "Bearer ";
 
@@ -31,20 +32,11 @@ public sealed class ProblemsAuthFilter : IAsyncAuthorizationFilter
 
     private readonly byte[] _reporterKey;
     private readonly byte[][] _readKeys;
-    private readonly JwtIssuer _jwt;
-    private readonly UserSessionRepository _sessions;
-    private readonly BumpCookieOptions _cookies;
 
     public ProblemsAuthFilter(
         IConfiguration config,
-        JwtIssuer jwt,
-        UserSessionRepository sessions,
-        BumpCookieOptions cookies,
         ILogger<ProblemsAuthFilter> logger)
     {
-        _jwt = jwt;
-        _sessions = sessions;
-        _cookies = cookies;
         _reporterKey = Encoding.UTF8.GetBytes(config["Bump:Api:Hosting:ClientSecret"] ?? "");
         _readKeys = (config.GetSection("Bump:Api:Problems:ReadSecrets").Get<string[]>() ?? Array.Empty<string>())
             .Where(k => !string.IsNullOrWhiteSpace(k))
@@ -53,11 +45,11 @@ public sealed class ProblemsAuthFilter : IAsyncAuthorizationFilter
 
         if (_reporterKey.Length == 0)
         {
-            logger.LogWarning("Bump:Api:Hosting:ClientSecret is not configured. /api/problems will require a session cookie.");
+            logger.LogWarning("Bump:Api:Hosting:ClientSecret is not configured. /api/problems will require an operator's session.");
         }
     }
 
-    public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
+    public void OnAuthorization(AuthorizationFilterContext context)
     {
         var request = context.HttpContext.Request;
 
@@ -81,29 +73,16 @@ public sealed class ProblemsAuthFilter : IAsyncAuthorizationFilter
                 {
                     context.Result = JsonResults.Forbidden(role == KeyRole.Reporter
                         ? "The reporter key can only report problems (POST /api/problems). Use a read key to query them."
-                        : "A read key can only list and fetch problems. Reporting uses the reporter key; resolving and deleting need an admin session.")
+                        : "A read key can only list and fetch problems. Reporting uses the reporter key; resolving and deleting need an operator's session.")
                         .AsAction();
                 }
                 return;
             }
         }
 
-        // 2) Session cookie path (used by the React UI).
-        if (request.Cookies.TryGetValue(_cookies.SessionCookieName, out var jwt) && !string.IsNullOrEmpty(jwt))
-        {
-            if (_jwt.TryValidate(jwt, out var userId, out var sessionId))
-            {
-                var session = await _sessions.GetActiveAsync(sessionId, context.HttpContext.RequestAborted);
-                if (session is not null && session.UserId == userId)
-                {
-                    return;
-                }
-            }
-            context.Result = JsonResults.Unauthorized("Session expired or invalid.").AsAction();
-            return;
-        }
-
-        context.Result = JsonResults.Unauthorized("Authentication required.").AsAction();
+        // 2) Operator session (used by the React UI). Signed in is not enough: the identity
+        // provider vouches for everyone at the company, and only the list says who may look.
+        context.Result = OperatorAuthenticationHandler.Refusal(context.HttpContext.User)?.AsAction();
     }
 
     /// <summary>

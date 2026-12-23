@@ -19,6 +19,28 @@ public sealed class ServerTimeZone(TimeZoneInfo zone)
     public string DisplayName => Zone.DisplayName;
 
     /// <summary>
+    /// The zone by a name Postgres and .NET both accept, for sorting history into days.
+    /// </summary>
+    /// <remarks>
+    /// Windows can hold a zone that has no IANA name yet. "Alberta Standard Time", added when
+    /// Alberta stopped changing its clocks in 2026, is one. Such a zone is given as its present
+    /// offset, because falling back to UTC would end each day on a board six hours early.
+    /// The Etc names count westward, so UTC-6 is Etc/GMT+6.
+    /// </remarks>
+    public string PostgresName
+    {
+        get
+        {
+            if (Zone.HasIanaId) return Zone.Id;
+            if (TimeZoneInfo.TryConvertWindowsIdToIanaId(Zone.Id, out var iana)) return iana;
+
+            var offset = Zone.GetUtcOffset(DateTimeOffset.UtcNow);
+            if (offset == TimeSpan.Zero || offset.Minutes != 0) return "Etc/UTC";
+            return $"Etc/GMT{(offset < TimeSpan.Zero ? '+' : '-')}{Math.Abs(offset.Hours)}";
+        }
+    }
+
+    /// <summary>
     /// The instant a wall-clock time in this zone names. Fails with a message when the text
     /// is not a date and time, or names a time the zone skips (the hour lost when clocks go
     /// forward). A time the zone repeats (the hour when clocks go back) is read as standard

@@ -1,5 +1,5 @@
 using System.Data;
-using Bump.Api.Auth;
+using Bump.Api.Operators;
 using Bump.Api.Mail;
 using Bump.Api.Migrations;
 using Bump.Api.Services;
@@ -32,19 +32,6 @@ namespace Bump.Api
         {
             SqlMapper.AddTypeHandler(new DateOnlyTypeHandler());
 
-            if (args.Length >= 1 && args[0] == "hash")
-            {
-                var password = args.Length >= 2 ? args[1] : ReadPassword();
-                var (hash, salt) = Bump.Api.Auth.PasswordHasher.Hash(password);
-                Console.WriteLine($"hash_hex={Convert.ToHexString(hash)}");
-                Console.WriteLine($"salt_hex={Convert.ToHexString(salt)}");
-                Console.WriteLine();
-                Console.WriteLine("Seed SQL:");
-                Console.WriteLine($"INSERT INTO account (account_email, account_full_name, account_timezone, account_password_hash, account_password_salt)");
-                Console.WriteLine($"VALUES ('admin@example.com', 'Admin', 'UTC', decode('{Convert.ToHexString(hash)}','hex'), decode('{Convert.ToHexString(salt)}','hex'));");
-                return;
-            }
-
             Log.Logger = new LoggerConfiguration()
                 .WriteTo.Console()
                 .CreateBootstrapLogger();
@@ -65,20 +52,6 @@ namespace Bump.Api
             {
                 Log.CloseAndFlush();
             }
-        }
-
-        private static string ReadPassword()
-        {
-            Console.Write("Password: ");
-            var sb = new System.Text.StringBuilder();
-            while (true)
-            {
-                var k = Console.ReadKey(intercept: true);
-                if (k.Key == ConsoleKey.Enter) { Console.WriteLine(); break; }
-                if (k.Key == ConsoleKey.Backspace) { if (sb.Length > 0) sb.Length--; continue; }
-                sb.Append(k.KeyChar);
-            }
-            return sb.ToString();
         }
 
         private static void RunApp(string[] args)
@@ -141,14 +114,14 @@ namespace Bump.Api
             builder.WebHost.UseUrls(apiUrls.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 
             // Every outgoing email link and the probe user agent are built from this. Empty
-            // does not fail, it produces host-less links like /reset-password?token=... that
-            // land in a user's inbox and cannot be clicked, so it is checked at boot.
+            // does not fail, it produces host-less links like /subscribe/confirm?token=... that
+            // land in a subscriber's inbox and cannot be clicked, so it is checked at boot.
             var webBaseUrl = builder.Configuration["Bump:Web:BaseUrl"];
             if (string.IsNullOrWhiteSpace(webBaseUrl))
             {
                 throw new InvalidOperationException(
-                    "Bump:Web:BaseUrl is empty. It is the public status-page URL embedded in password-reset, "
-                    + "email-change, and subscriber-confirmation links. Set it via config/appsettings.work.json "
+                    "Bump:Web:BaseUrl is empty. It is the public status-page URL embedded in subscriber "
+                    + "emails. Set it via config/appsettings.work.json "
                     + "or the Bump__Web__BaseUrl environment variable.");
             }
 
@@ -168,11 +141,6 @@ namespace Bump.Api
             builder.Services.AddSingleton<ServerRepository>();
             builder.Services.AddSingleton<ProblemRepository>();
             builder.Services.AddSingleton<IdempotencyRepository>();
-            builder.Services.AddSingleton<AppUserRepository>();
-            builder.Services.AddSingleton<UserSessionRepository>();
-            builder.Services.AddSingleton<UserRecoveryCodeRepository>();
-            builder.Services.AddSingleton<PasswordResetTokenRepository>();
-            builder.Services.AddSingleton<EmailChangeTokenRepository>();
             builder.Services.AddSingleton<ServiceRepository>();
             builder.Services.AddSingleton<OutageRepository>();
             builder.Services.AddSingleton<OwnerRepository>();
@@ -181,22 +149,39 @@ namespace Bump.Api
             // Admin screens take and show wall-clock times in the host's zone, not the browser's.
             builder.Services.AddSingleton(new ServerTimeZone(TimeZoneInfo.Local));
             builder.Services.AddSingleton<StatusComposer>();
-            builder.Services.AddMemoryCache();
-            builder.Services.AddSingleton<ITimezoneResolver, TimezoneResolver>();
 
-            // ---- Auth ----
-            builder.Services.AddSingleton(BumpCookieOptions.FromConfig(builder.Configuration));
-            builder.Services.AddSingleton<JwtIssuer>();
+            // ---- Operators ----
+            // People sign in through a SAML broker, and Bump holds no passwords. Signed in is
+            // not enough: the address has to be on the list at Bump:Operators:Allowed, which is
+            // read on every request.
+            var operators = builder.Configuration.GetSection("Bump:Operators").Get<OperatorSettings>() ?? new OperatorSettings();
+            var operatorProblems = operators.Problems(release.Environment);
+            if (operatorProblems.Count > 0)
+            {
+                throw new InvalidOperationException("Bump:Operators is not set correctly. " + string.Join(" ", operatorProblems));
+            }
+            if (!operators.CanSignIn)
+            {
+                Log.Warning("Bump:Operators has no Broker and no DevOperator, so nobody can sign in. "
+                    + "Status boards and bearer keys still work.");
+            }
+            builder.Services.AddSingleton(operators);
+            builder.Services.AddSingleton(TimeProvider.System);
+            builder.Services.AddHttpClient(TicketRedeemer.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
+            builder.Services.AddSingleton<ITicketRedeemer, TicketRedeemer>();
             builder.Services
-                .AddAuthentication(SessionAuthHandler.SchemeName)
-                .AddScheme<AuthenticationSchemeOptions, SessionAuthHandler>(SessionAuthHandler.SchemeName, _ => { });
-            builder.Services.AddAuthorization();
+                .AddAuthentication(OperatorAuthenticationHandler.SchemeName)
+                .AddScheme<AuthenticationSchemeOptions, OperatorAuthenticationHandler>(OperatorAuthenticationHandler.SchemeName, _ => { });
+            builder.Services.AddAuthorization(options =>
+                options.AddPolicy(OperatorAuthenticationHandler.Policy, policy => policy
+                    .AddAuthenticationSchemes(OperatorAuthenticationHandler.SchemeName)
+                    .RequireClaim(OperatorAuthenticationHandler.OperatorClaim)));
 
             // ---- Filters ----
             builder.Services.AddSingleton<ApiKeyAuthFilter>();
             builder.Services.AddSingleton<ProblemsAuthFilter>();
             builder.Services.AddSingleton<IdempotencyFilter>();
-            builder.Services.AddSingleton<CsrfFilter>();
+            builder.Services.AddSingleton<FromTheWebAppFilter>();
 
             builder.Services.AddSingleton<Migrator>();
 
@@ -204,7 +189,7 @@ namespace Bump.Api
             // Clip is optional, as the README says: a clone without it still runs, it just
             // cannot send. ClipMailClient logs and returns on every send when Clip is not set,
             // so the one loud line belongs here at boot, not in whichever request first tries
-            // to send a password reset. Clip settings that are only half set stop the app.
+            // to confirm a subscriber. Clip settings that are only half set stop the app.
             var clipOpts = builder.Configuration.GetSection("Bump:Clip").Get<ClipOptions>() ?? new ClipOptions();
             var clipProblems = clipOpts.Problems();
             if (clipProblems.Count > 0)
@@ -213,8 +198,8 @@ namespace Bump.Api
             }
             if (!clipOpts.IsConfigured)
             {
-                Log.Warning("Bump:Clip:BaseUrl is empty. Outbound email is disabled - password resets, "
-                    + "email-change confirmations and subscriber confirmations will not be delivered. "
+                Log.Warning("Bump:Clip:BaseUrl is empty. Outbound email is disabled - subscriber "
+                    + "confirmations will not be delivered. "
                     + "Set Bump:Clip in config/appsettings.work.json to enable them.");
             }
             builder.Services.AddSingleton(clipOpts);
@@ -224,7 +209,7 @@ namespace Bump.Api
             // Both keys ship empty and are substituted per deployment. Empty has to stop
             // the app rather than degrade: an empty Apps list silently 401s every deploy
             // pipeline that calls /api/apps, and an empty Problems key silently drops
-            // /api/problems back to session-only, so every SDK consumer stops reporting.
+            // /api/problems back to operators only, so every SDK consumer stops reporting.
             // Neither looks like a configuration error at the point it happens. A
             // placeholder left unsubstituted is worse - it authenticates.
             var problemsSecret = builder.Configuration["Bump:Api:Hosting:ClientSecret"];
@@ -236,7 +221,7 @@ namespace Bump.Api
                     + "Bump__Api__Hosting__ClientSecret environment variable.");
             }
 
-            // Read keys are optional: without one, reading problems needs an admin session.
+            // Read keys are optional: without one, reading problems needs an operator's session.
             // A blank entry is refused because it reads as a key that is not there, and a
             // read key equal to the reporter key is refused because every SDK consumer holds
             // the reporter key, which would hand them read access by a side door.
@@ -282,30 +267,19 @@ namespace Bump.Api
             // Defaults live on the settings classes, not at call sites. See BumpSettings.cs.
             var serviceSettings = builder.Configuration.GetSection("Bump:Services").Get<ServicesSettings>() ?? new ServicesSettings();
             var subscribers = builder.Configuration.GetSection("Bump:Api:Subscribers").Get<SubscribersSettings>() ?? new SubscribersSettings();
-            var tokens = builder.Configuration.GetSection("Bump:Api:Security:Tokens").Get<TokenSettings>() ?? new TokenSettings();
             var rateLimits = builder.Configuration.GetSection("Bump:Api:RateLimits").Get<RateLimitSettings>() ?? new RateLimitSettings();
-
-            if (tokens.PasswordResetHours <= 0 || tokens.EmailChangeHours <= 0)
-            {
-                throw new InvalidOperationException(
-                    "Bump:Api:Security:Tokens lifetimes must be greater than zero "
-                    + $"(PasswordResetHours={tokens.PasswordResetHours}, EmailChangeHours={tokens.EmailChangeHours}). "
-                    + "A non-positive value mails a link that has already expired.");
-            }
 
             builder.Services.AddSingleton(serviceSettings);
             builder.Services.AddSingleton(subscribers);
-            builder.Services.AddSingleton(tokens);
             builder.Services.AddBumpRateLimiting(rateLimits);
 
             builder.Services
                 .AddControllers(mvc =>
                 {
-                    // Global CSRF gate. State-mutating requests carrying a
-                    // session cookie must include a matching X-Bump-Csrf
-                    // header. Bearer-key controllers opt out with
-                    // [BypassCsrf]; safe methods pass through unconditionally.
-                    mvc.Filters.AddService<CsrfFilter>();
+                    // A change made with an operator's session must carry the
+                    // X-Bump-Request header. Bearer keys and safe methods pass
+                    // through.
+                    mvc.Filters.AddService<FromTheWebAppFilter>();
                 })
                 .AddNewtonsoftJson(options =>
                 {
@@ -332,7 +306,7 @@ namespace Bump.Api
                         - **Apps Bearer key** — `/api/apps/**` endpoints. Pre-shared key from `Bump:Api:Security:Apps:ClientSecrets`.
                         - **Problems reporter key** - `POST /api/problems` only. Pre-shared key from `Bump:Api:Hosting:ClientSecret`, held by every Bump.Sdk consumer.
                         - **Problems read key** - `GET /api/problems` and `GET /api/problems/{id}` only. Any entry of `Bump:Api:Problems:ReadSecrets`.
-                        - **Session cookie** — `/api/auth/**`, `/api/accounts/**`, and all admin surfaces. Established via `POST /api/auth/login`. State-changing requests must also send `X-Bump-Csrf` matching the `bump_csrf` cookie.
+                        - **Operator session** - `/api/admin/**`, and everything under `/api/problems`. A cookie, set by signing in at `/api/auth/sign-in` as an address on `Bump:Operators:Allowed`. State-changing requests must also send an `X-Bump-Request` header.
 
                         ## Idempotency
 
@@ -416,8 +390,7 @@ namespace Bump.Api
             // on that port. It strips the prefix only when it is present, so /status
             // answers too. Scoped to Development so a deployed app has one address.
             //
-            // The SPA and the API stay on one hostname. The CSRF cookie is deliberately
-            // not HttpOnly so the SPA can read it, and both auth cookies use Path = "/",
+            // The SPA and the API stay on one hostname. The session cookie uses Path = "/",
             // so nothing else may ever share this origin.
             if (app.Environment.IsDevelopment())
                 app.UsePathBase("/api");

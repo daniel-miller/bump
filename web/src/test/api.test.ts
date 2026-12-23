@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { ApiError, problemMessage } from "@/lib/api";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { api, ApiError, problemMessage } from "@/lib/api";
 
 describe("problemMessage", () => {
   it("prefers the problem detail over the status text", () => {
@@ -22,5 +22,24 @@ describe("problemMessage", () => {
 
   it("reads a plain error's message", () => {
     expect(problemMessage(new Error("Network down"))).toBe("Network down");
+  });
+});
+
+describe("api", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("marks a change, and only a change, as coming from the web app", async () => {
+    const fetched = vi.fn(
+      async (_url: string, _init: RequestInit) => new Response(null, { status: 204 }),
+    );
+    vi.stubGlobal("fetch", fetched);
+
+    await api("/admin/outages", { method: "POST" });
+    await api("/admin/outages");
+
+    const sent = fetched.mock.calls.map(([, init]) =>
+      new Headers(init.headers).get("X-Bump-Request"),
+    );
+    expect(sent).toEqual(["1", null]);
   });
 });

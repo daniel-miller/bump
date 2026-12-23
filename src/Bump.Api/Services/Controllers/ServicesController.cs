@@ -1,4 +1,4 @@
-using Bump.Api.Auth;
+using Bump.Api.Operators;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -7,18 +7,18 @@ namespace Bump.Api.Services.Controllers;
 [ApiController]
 [Route("admin/services")]
 [Tags("Services")]
-[Authorize(AuthenticationSchemes = SessionAuthHandler.SchemeName, Roles = "admin")]
+[Authorize(Policy = OperatorAuthenticationHandler.Policy)]
 public sealed class ServicesController : ControllerBase
 {
     private readonly ServiceRepository _services;
     private readonly AppRepository _apps;
-    private readonly ITimezoneResolver _tz;
+    private readonly ServerTimeZone _zone;
 
-    public ServicesController(ServiceRepository services, AppRepository apps, ITimezoneResolver tz)
+    public ServicesController(ServiceRepository services, AppRepository apps, ServerTimeZone zone)
     {
         _services = services;
         _apps = apps;
-        _tz = tz;
+        _zone = zone;
     }
 
     public sealed record ServiceDto(
@@ -35,7 +35,7 @@ public sealed class ServicesController : ControllerBase
         var services = await _services.ListAsync(ct);
         var ids = services.Select(m => m.ServiceId).ToList();
         var states = await _services.GetStatesAsync(ids, ct);
-        var tz = await _tz.ResolveAsync(HttpContext.User, ct);
+        var tz = _zone.PostgresName;
         var dailies = await _services.GetDailyForServicesAsync(ids, 14, tz, ct);
         var uptimeByService = dailies
             .GroupBy(d => d.ServiceId)
@@ -108,7 +108,7 @@ public sealed class ServicesController : ControllerBase
         var m = await _services.GetByHandleAsync(handle, ct);
         if (m is null) return NotFound();
         var s = await _services.GetStateAsync(m.ServiceId, ct);
-        var tz = await _tz.ResolveAsync(HttpContext.User, ct);
+        var tz = _zone.PostgresName;
         var dailies = await _services.GetDailyAsync(m.ServiceId, 14, tz, ct);
         return Ok(new ServiceDto(
             m.ServiceId, m.ServiceHandle, m.ServiceName, m.ServiceUrl, m.ServiceOwner, m.ServiceEnvironment, m.ServiceApp,
@@ -220,7 +220,7 @@ public sealed class ServicesController : ControllerBase
         var m = await _services.GetByHandleAsync(handle, ct);
         if (m is null) return NotFound();
         int days = ParseRange(range);
-        var tz = await _tz.ResolveAsync(HttpContext.User, ct);
+        var tz = _zone.PostgresName;
         var dailies = await _services.GetDailyAsync(m.ServiceId, days, tz, ct);
         var points = dailies.Select(d => new
         {
@@ -238,7 +238,7 @@ public sealed class ServicesController : ControllerBase
         var m = await _services.GetByHandleAsync(handle, ct);
         if (m is null) return NotFound();
         int days = ParseRange(range);
-        var tz = await _tz.ResolveAsync(HttpContext.User, ct);
+        var tz = _zone.PostgresName;
         var dailies = await _services.GetDailyAsync(m.ServiceId, days, tz, ct);
         var points = dailies.Select(d => new
         {

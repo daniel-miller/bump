@@ -32,7 +32,7 @@ public sealed class ClipOptions
 
     /// <summary>
     /// What is wrong with settings that name Clip. A half-set Clip should stop the app at
-    /// startup, not fail on the first password reset someone asks for.
+    /// startup, not fail on the first subscriber someone confirms.
     /// </summary>
     public IReadOnlyList<string> Problems()
     {

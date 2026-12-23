@@ -27,7 +27,7 @@ public sealed class Outage
     public DateTimeOffset StartedAt { get; set; }
     public DateTimeOffset? ResolvedAt { get; set; }
     public bool AutoCreated { get; set; }
-    public Guid? CreatedBy { get; set; }
+    public string? CreatedBy { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
 }
@@ -39,7 +39,7 @@ public sealed class OutageUpdate
     public string StatusAtUpdate { get; set; } = "";
     public string UpdateMessage { get; set; } = "";
     public bool Published { get; set; }
-    public Guid? CreatedBy { get; set; }
+    public string? CreatedBy { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
 
@@ -55,7 +55,7 @@ public sealed class OutageRepository(NpgsqlDataSource dataSource)
                outage_started_at      AS StartedAt,
                outage_resolved_at     AS ResolvedAt,
                outage_is_auto_created AS AutoCreated,
-               creator_account_id     AS CreatedBy,
+               outage_created_by      AS CreatedBy,
                outage_created_at      AS CreatedAt,
                outage_updated_at      AS UpdatedAt
           FROM outage
@@ -127,12 +127,12 @@ public sealed class OutageRepository(NpgsqlDataSource dataSource)
             new { M = serviceId });
     }
 
-    public async Task<Outage> CreateAsync(int? serviceId, string title, string? region, string? rootCause, bool autoCreated, Guid? createdBy, CancellationToken ct = default)
+    public async Task<Outage> CreateAsync(int? serviceId, string title, string? region, string? rootCause, bool autoCreated, string? createdBy, CancellationToken ct = default)
     {
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         return await conn.QuerySingleAsync<Outage>(
             """
-            INSERT INTO outage (service_key, outage_title, outage_region, outage_root_cause, outage_is_auto_created, creator_account_id)
+            INSERT INTO outage (service_key, outage_title, outage_region, outage_root_cause, outage_is_auto_created, outage_created_by)
             VALUES (@M, @T, @R, @C, @A, @U)
             RETURNING outage_key             AS OutageId,
                       service_key            AS ServiceId,
@@ -143,7 +143,7 @@ public sealed class OutageRepository(NpgsqlDataSource dataSource)
                       outage_started_at      AS StartedAt,
                       outage_resolved_at     AS ResolvedAt,
                       outage_is_auto_created AS AutoCreated,
-                      creator_account_id     AS CreatedBy,
+                      outage_created_by      AS CreatedBy,
                       outage_created_at      AS CreatedAt,
                       outage_updated_at      AS UpdatedAt
             """,
@@ -161,21 +161,21 @@ public sealed class OutageRepository(NpgsqlDataSource dataSource)
             new { I = id, T = title, R = region, C = rootCause });
     }
 
-    public async Task<OutageUpdate> AppendUpdateAsync(int outageId, string status, string message, bool published, Guid? createdBy, CancellationToken ct = default)
+    public async Task<OutageUpdate> AppendUpdateAsync(int outageId, string status, string message, bool published, string? createdBy, CancellationToken ct = default)
     {
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
 
         var u = await conn.QuerySingleAsync<OutageUpdate>(
             """
-            INSERT INTO outage_update (outage_key, outage_update_status, outage_update_message, outage_update_is_published, creator_account_id)
+            INSERT INTO outage_update (outage_key, outage_update_status, outage_update_message, outage_update_is_published, outage_update_created_by)
             VALUES (@I, @S, @M, @P, @U)
             RETURNING outage_update_key          AS UpdateId,
                       outage_key                 AS OutageId,
                       outage_update_status       AS StatusAtUpdate,
                       outage_update_message      AS UpdateMessage,
                       outage_update_is_published AS Published,
-                      creator_account_id         AS CreatedBy,
+                      outage_update_created_by   AS CreatedBy,
                       outage_update_created_at   AS CreatedAt
             """,
             new { I = outageId, S = status, M = message, P = published, U = createdBy }, tx);
@@ -215,7 +215,7 @@ public sealed class OutageRepository(NpgsqlDataSource dataSource)
                    outage_update_status       AS StatusAtUpdate,
                    outage_update_message      AS UpdateMessage,
                    outage_update_is_published AS Published,
-                   creator_account_id         AS CreatedBy,
+                   outage_update_created_by   AS CreatedBy,
                    outage_update_created_at   AS CreatedAt
               FROM outage_update
              WHERE outage_key = @I

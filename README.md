@@ -8,7 +8,7 @@ A status-page and observability platform built around a versioned-app registry. 
 - **Outages and announcements.** Publish outage timelines and scheduled announcements, scoped globally or per owner.
 - **Public status pages.** Compose per-owner or global status, served by a React SPA.
 - **Subscribers.** Confirmed-opt-in email subscribers per owner, with per-board caps and one-click unsubscribe. An outage or announcement reaches a board's subscribers as one Clip dispatch, each with their own unsubscribe link.
-- **Accounts.** Cookie-session login with CSRF, password reset, email change, and TOTP MFA + recovery codes.
+- **Single sign-on.** Operators sign in through a SAML broker with their company account. Bump holds no passwords, and a list in its settings says who may look.
 
 Built on .NET 10 (ASP.NET Core MVC), Dapper, Npgsql, Newtonsoft.Json, Serilog, Clip, and Pushover. Frontend is React + Vite + Tailwind, shipped as its own `Bump.Web` package: the SPA is the site root and the API is mounted under it at `/api`.
 
@@ -27,7 +27,7 @@ Built on .NET 10 (ASP.NET Core MVC), Dapper, Npgsql, Newtonsoft.Json, Serilog, C
 - PostgreSQL 13 or later.
 - Node.js 24+ and npm (pinned via `.nvmrc`).
 - PowerShell 7+ (for the release build script).
-- A Clip client and key (optional; required for password resets, subscriber confirmations, and subscribers' outage and announcement emails). Clip is a mail broker in its own repository (`daniel-miller/clip`): Bump hands each email to it, and Clip sends it and keeps the outcome. Both hosts start without it and log a warning at boot; nothing is delivered until it is set. A local Clip in shredder mode takes Bump's email and sends nothing.
+- A Clip client and key (optional; required for subscriber confirmations and subscribers' outage and announcement emails). Clip is a mail broker in its own repository (`daniel-miller/clip`): Bump hands each email to it, and Clip sends it and keeps the outcome. Both hosts start without it and log a warning at boot; nothing is delivered until it is set. A local Clip in shredder mode takes Bump's email and sends nothing.
 - A Pushover application token and user key (optional; required for outage alerts and problem digests to the alert contact). The worker starts without them and logs a warning at boot, and refuses to start with only one of the two.
 
 ## Getting started
@@ -55,7 +55,7 @@ psql -U postgres -d bump_work -f db/migrations/001-create-server.sql
 
 Bump uses three auth schemes, summarized in the Swagger description:
 
-Both bearer keys ship empty in `config/appsettings.json` and the API refuses to start until they are set. That is deliberate: an empty Apps list silently `401`s every deploy pipeline, and an empty Problems key silently drops `/api/problems` back to session-only so every SDK consumer stops reporting. Neither looks like a configuration error at the point it happens.
+Both bearer keys ship empty in `config/appsettings.json` and the API refuses to start until they are set. That is deliberate: an empty Apps list silently `401`s every deploy pipeline, and an empty Problems key silently limits `/api/problems` to signed-in operators, so every SDK consumer stops reporting. Neither looks like a configuration error at the point it happens.
 
 - **Apps bearer key** — `/api/apps/**`. Pre-shared keys from `Bump:Api:Security:Apps:ClientSecrets` (array).
 
@@ -86,19 +86,37 @@ Both bearer keys ship empty in `config/appsettings.json` and the API refuses to 
   }
   ```
 
-- **Session cookie** — `/api/auth/**`, `/api/accounts/**`, and admin surfaces under `/api/admin/**` (`/api/admin/owners`, `/api/admin/services`, `/api/admin/outages`, `/api/admin/announcements`, `/api/admin/apps`). Established via `POST /api/auth/login`. State-changing requests must include `X-Bump-Csrf` matching the `bump_csrf` cookie. JWT signing key in `Bump:Api:Security:Jwt:Key`; cookie domain/SameSite/Secure in `Bump:Api:Security:Cookie`.
+- **Operator session** - `/api/admin/**`, `/api/status`, and everything under `/api/problems`. A signed cookie, set by signing in at `/api/auth/sign-in`. State-changing requests must also carry an `X-Bump-Request` header, which the SPA sends and another site cannot. See the next section.
 
 Public surfaces (`/api/health`, `/api/status/owners/**`, `/api/status/site`, `/api/status/global/announcements`, `/api/subscribers/confirm`, `/api/subscribers/unsubscribe`, `/api/swagger`) require no auth.
 
-### 3. Seed an admin account
+### 3. Sign in
 
-The API CLI generates a password hash and the matching seed SQL:
+Bump holds no passwords. `GET /api/auth/sign-in` sends the browser to a SAML broker ([daniel-miller/sso](https://github.com/daniel-miller/sso)), the person signs in with their company's identity provider, and the broker returns them to `/api/auth/ticket` with a single-use ticket. Bump exchanges the ticket for an email address, server to server.
 
-```bash
-dotnet run --project src/Bump.Api/Bump.Api.csproj -- hash 'your-password'
+Signing in is not the same as getting in. An address on `Bump:Operators:Allowed` is an operator, who sees and may change everything. Anyone else is told, by name, that they have no access. The list is checked against the session on every request, so once the API restarts with an address taken off the list, that person's session opens nothing.
+
+```json
+{
+  "Bump": {
+    "Operators": {
+      "Allowed": [ "someone@acme.example" ],
+      "SessionSecret": "at-least-32-random-characters",
+      "Broker": {
+        "BaseUrl": "https://sso.example.com",
+        "Company": "acme",
+        "Audience": "bump-live",
+        "ClientSecret": "the secret the broker holds for bump-live",
+        "ReturnUrl": "https://bump.example.com/api/auth/ticket"
+      }
+    }
+  }
+}
 ```
 
-Paste the printed `INSERT INTO account ...` into `psql`. See also `db/seed-admin.sql`.
+`Company` is the company's handle in the broker, and an address is believed only from that company. The broker has to know the audience too: its own settings list `bump-live` with the same secret, and with a return prefix that `ReturnUrl` sits under.
+
+On a workstation there is no identity provider. Set `Bump:Operators:DevOperator` to an address, as the example work config does, and **Sign in** signs you in as that address. The API refuses to start with `DevOperator` set while `Release:Environment` is anything but `work`.
 
 ### 4. Run
 
@@ -147,20 +165,16 @@ An app's aliases are its former handles. Problem reports, the problem list's `ap
 | DELETE | `/api/problems/{id}`   | Session           | Permanently delete one report.                                                               |
 | POST   | `/api/problems/delete` | Session           | Body `{ "problemKeys": [1, 2] }`. Permanently delete a batch, 500 keys max, in one statement. Returns `{ "deleted": n }`; keys already gone are not counted. |
 
-### Auth — `/api/auth`
+### Auth - `/api/auth`
 
-| Method | Route                              | Description                                          |
-| :----- | :--------------------------------- | :--------------------------------------------------- |
-| POST   | `/api/auth/login`                  | Email + password (+ TOTP if enrolled). Sets session and CSRF cookies. |
-| POST   | `/api/auth/logout`                 | Revoke the current session.                          |
-| POST   | `/api/auth/password-resets`        | Request a password reset email. Rate-limited per IP. |
-| POST   | `/api/auth/password-resets/confirm`| Confirm a reset using the emailed token.             |
+| Method | Route                | Description                                          |
+| :----- | :------------------- | :--------------------------------------------------- |
+| GET    | `/api/auth/sign-in`  | A page the browser visits. Sends it to the broker. Rate-limited per IP. |
+| GET    | `/api/auth/ticket`   | Where the broker returns the browser. Exchanges the ticket and starts a session of `SessionHours`. Rate-limited per IP. |
+| GET    | `/api/auth/session`  | Who is signed in, and whether they are an operator (`isOperator`). 401 when nobody is. |
+| POST   | `/api/auth/sign-out` | End the session in this browser. The identity provider's own session is left alone. |
 
-### Accounts — `/api/accounts/me` (Session)
-
-Profile read/update, email change with confirmation, password change, and TOTP MFA setup / verify / disable, with recovery codes. See Swagger for shapes.
-
-### Monitoring (Session, admin)
+### Monitoring (Session)
 
 | Group               | Routes                                                                                                  |
 | :------------------ | :------------------------------------------------------------------------------------------------------ |
@@ -253,7 +267,7 @@ The schema follows these naming conventions: singular tables, every column prefi
 
 Three exceptions are deliberate:
 
-- **Integer keys.** Primary keys are `<table>_key`, an integer or bigint, not a `uuid` `<table>_id`. Problem numbers are quoted by people and appear in URLs, and app keys are in the API that build scripts call. Only `account` and `account_session` use a `uuid`, and those are the only keys that end in `_id`.
+- **Integer keys.** Primary keys are `<table>_key`, an integer or bigint, not a `uuid` `<table>_id`. Problem numbers are quoted by people and appear in URLs, and app keys are in the API that build scripts call. Only `account` and `account_session` use a `uuid`, and those are the only keys that end in `_id`. Nothing has read the account tables since sign-in moved to the broker; a later migration drops them.
 - **`service_url` width.** It is `character varying(2048)`, not 254, because a probe URL with a query string can run well past 254.
 - **`migration` columns.** `filename` and `applied_at` carry no table prefix: the table belongs to the migration runner.
 
@@ -268,11 +282,11 @@ An unknown path, or a board for a handle no owner holds, gets the SPA shell with
 
 Sub-path hosting - mounting all of Bump at `https://example.com/bump/...` - is not supported, and there is no setting for it. Two reasons, in order of importance.
 
-**It puts Bump on a shared origin.** Anything else served from the same hostname is same-origin with Bump, and path does not divide that boundary. An XSS in a neighbouring app can read Bump's DOM and its CSRF cookie, which is deliberately not `HttpOnly` so the SPA can read it. A subdomain per app keeps each one in its own origin.
+**It puts Bump on a shared origin.** Anything else served from the same hostname is same-origin with Bump, and path does not divide that boundary. An XSS in a neighbouring app can read Bump's DOM and make changes with an operator's session. A subdomain per app keeps each one in its own origin.
 
-**Two assumptions are baked into the build.** `web/vite.config.ts` sets no `base`, so the SPA fetches `/assets/*` from the root, and the session and CSRF cookies hardcode `Path = "/"`.
+**Two assumptions are baked into the build.** `web/vite.config.ts` sets no `base`, so the SPA fetches `/assets/*` from the root, and the session cookie hardcodes `Path = "/"`.
 
-If sub-path hosting ever becomes a requirement, it is deliberate work - a Vite `base` and cookie paths derived from the mount point - not a configuration value.
+If sub-path hosting ever becomes a requirement, it is deliberate work - a Vite `base` and a cookie path derived from the mount point - not a configuration value.
 
 ## Configuration reference
 
@@ -307,10 +321,13 @@ API only:
 | `Bump:Api:Problems:ReadSecrets`               | Read-only bearer keys for `GET /api/problems` and `GET /api/problems/{id}`. May be empty; refuses to start on a blank entry or one equal to the reporter key. |
 | `Bump:Api:AllowedOrigins`                     | SPA origin allowlist.                                                  |
 | `Bump:Api:Security:Apps:ClientSecrets`        | Bearer keys for `/api/apps/**`. Refuses to start when empty.           |
-| `Bump:Api:Security:Jwt:{Key,Issuer,Audience}` | JWT signing key, issuer, audience.                                     |
-| `Bump:Api:Security:Cookie:*`                  | Session cookie domain, SameSite, Secure.                               |
-| `Bump:Api:Security:Tokens:*`                  | Password-reset and email-change link lifetimes, in hours.              |
-| `Bump:Api:RateLimits:*`                       | `PermitLimit` and `WindowMinutes` per policy: `Apps`, `Problems`, `Auth`, `AuthLogin`, `Subscribe`, `Status`. Both must be greater than zero. |
+| `Bump:Operators:Allowed`                      | The addresses that may sign in and see everything. An array.           |
+| `Bump:Operators:SessionSecret`                | Signs the session cookie. At least 32 characters, and different in each environment. Secret. |
+| `Bump:Operators:SessionHours`                 | How long a session lasts. 12 by default.                               |
+| `Bump:Operators:HomeUrl`                      | Where the browser lands after signing in. `/dashboard` by default.     |
+| `Bump:Operators:DevOperator`                  | Signs this address in without asking. Refuses to start outside `work`. |
+| `Bump:Operators:Broker:*`                     | `BaseUrl`, `Company`, `Audience`, `ClientSecret` (secret) and `ReturnUrl`. All five or none; with none and no `DevOperator`, nobody can sign in and the API logs a warning at boot. |
+| `Bump:Api:RateLimits:*`                       | `PermitLimit` and `WindowMinutes` per policy: `Apps`, `Problems`, `Auth`, `Subscribe`, `Status`. Both must be greater than zero. |
 | `Bump:Api:Subscribers:MaxPerOwner`            | Cap on confirmed subscribers per owner.                                |
 
 Worker only:
@@ -360,7 +377,6 @@ bump/
 │   ├── schema.sql             # Starting schema (generated)
 │   ├── schema.dot             # GraphViz ER diagram (generated)
 │   ├── schema.svg             # Rendered ER diagram (generated)
-│   ├── seed-admin.sql         # Admin account seed template
 │   ├── seed-canon.sql         # Example rosters: made-up owners, apps and services
 │   └── seed-acme-theme.sql    # Example owner theme
 ├── docs/

@@ -55,4 +55,20 @@ public class ServerTimeZoneTests
         Assert.Equal("2026-10-22 15:30 UTC-06:00", Denver.Format(new DateTimeOffset(2026, 10, 22, 21, 30, 0, TimeSpan.Zero)));
         Assert.Equal("2026-12-15 14:30 UTC-06:00", FixedMinusSix.Format(new DateTimeOffset(2026, 12, 15, 20, 30, 0, TimeSpan.Zero)));
     }
+
+    // A board sorts its history into days with this name, in Postgres and in .NET.
+    [Fact]
+    public void A_zone_with_an_iana_name_goes_by_it()
+    {
+        Assert.Equal("America/Denver", Denver.PostgresName);
+    }
+
+    // Windows' "Alberta Standard Time" has no IANA name. Falling back to UTC would end each
+    // day on a board six hours early.
+    [Fact]
+    public void A_zone_without_an_iana_name_goes_by_its_offset()
+    {
+        Assert.Equal("Etc/GMT+6", FixedMinusSix.PostgresName);
+        Assert.Equal(TimeSpan.FromHours(-6), TimeZoneInfo.FindSystemTimeZoneById(FixedMinusSix.PostgresName).BaseUtcOffset);
+    }
 }

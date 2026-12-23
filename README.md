@@ -267,7 +267,7 @@ The schema follows these naming conventions: singular tables, every column prefi
 
 Three exceptions are deliberate:
 
-- **Integer keys.** Primary keys are `<table>_key`, an integer or bigint, not a `uuid` `<table>_id`. Problem numbers are quoted by people and appear in URLs, and app keys are in the API that build scripts call. Only `account` and `account_session` use a `uuid`, and those are the only keys that end in `_id`. Nothing has read the account tables since sign-in moved to the broker; a later migration drops them.
+- **Integer keys.** Primary keys are `<table>_key`, an integer or bigint, not a `uuid` `<table>_id`. Problem numbers are quoted by people and appear in URLs, and app keys are in the API that build scripts call.
 - **`service_url` width.** It is `character varying(2048)`, not 254, because a probe URL with a query string can run well past 254.
 - **`migration` columns.** `filename` and `applied_at` carry no table prefix: the table belongs to the migration runner.
 

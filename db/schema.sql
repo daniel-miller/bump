@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict zZ2pgcwpGHINo95b8aAah5s32tAbJ66lU4pZrRLWq2eNTSVXoJlZQtAHFdMfyPD
+\restrict 4tYYdDWpAxGp4TlNIPPW2lqg6rp9PdczZPtDSmmqT7NrwEYnBhLnKXPhlQf5iuc
 
 -- Dumped from database version 18.6
 -- Dumped by pg_dump version 18.6
@@ -26,9 +26,9 @@ SET row_security = off;
 CREATE DATABASE bump_work WITH TEMPLATE = template0 ENCODING = 'UTF8' LOCALE_PROVIDER = libc LOCALE = 'English_Canada.1252';
 
 
-\unrestrict zZ2pgcwpGHINo95b8aAah5s32tAbJ66lU4pZrRLWq2eNTSVXoJlZQtAHFdMfyPD
+\unrestrict 4tYYdDWpAxGp4TlNIPPW2lqg6rp9PdczZPtDSmmqT7NrwEYnBhLnKXPhlQf5iuc
 \connect bump_work
-\restrict zZ2pgcwpGHINo95b8aAah5s32tAbJ66lU4pZrRLWq2eNTSVXoJlZQtAHFdMfyPD
+\restrict 4tYYdDWpAxGp4TlNIPPW2lqg6rp9PdczZPtDSmmqT7NrwEYnBhLnKXPhlQf5iuc
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -59,143 +59,6 @@ COMMENT ON EXTENSION pgcrypto IS 'cryptographic functions';
 SET default_table_access_method = heap;
 
 --
--- Name: account; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.account (
-    account_id uuid DEFAULT gen_random_uuid() NOT NULL,
-    account_email character varying(254) NOT NULL,
-    account_full_name character varying(200) NOT NULL,
-    account_timezone character varying(64) DEFAULT 'UTC'::character varying NOT NULL,
-    account_password_hash bytea NOT NULL,
-    account_password_salt bytea NOT NULL,
-    account_password_alg character varying(32) DEFAULT 'argon2id'::character varying NOT NULL,
-    account_totp_secret bytea,
-    account_has_totp boolean DEFAULT false NOT NULL,
-    account_roles text[] DEFAULT ARRAY['admin'::text] NOT NULL,
-    account_failed_login_count integer DEFAULT 0 NOT NULL,
-    account_lock_expires_at timestamp with time zone,
-    account_created_at timestamp with time zone DEFAULT now() NOT NULL,
-    account_updated_at timestamp with time zone
-);
-
-
---
--- Name: account_email_change; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.account_email_change (
-    account_email_change_key bigint NOT NULL,
-    account_id uuid NOT NULL,
-    account_email_change_new_email character varying(254) NOT NULL,
-    account_email_change_hash bytea NOT NULL,
-    account_email_change_expires_at timestamp with time zone NOT NULL,
-    account_email_change_used_at timestamp with time zone,
-    account_email_change_created_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-
---
--- Name: account_email_change_change_key_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.account_email_change_change_key_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: account_email_change_change_key_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.account_email_change_change_key_seq OWNED BY public.account_email_change.account_email_change_key;
-
-
---
--- Name: account_password_change; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.account_password_change (
-    account_password_change_key bigint NOT NULL,
-    account_password_change_hash bytea NOT NULL,
-    account_id uuid NOT NULL,
-    account_password_change_used_at timestamp with time zone,
-    account_password_change_created_at timestamp with time zone DEFAULT now() CONSTRAINT account_password_change_account_password_change_create_not_null NOT NULL,
-    account_password_change_expires_at timestamp with time zone CONSTRAINT account_password_change_account_password_change_expire_not_null NOT NULL
-);
-
-
---
--- Name: account_password_change_change_key_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.account_password_change_change_key_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: account_password_change_change_key_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.account_password_change_change_key_seq OWNED BY public.account_password_change.account_password_change_key;
-
-
---
--- Name: account_recovery; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.account_recovery (
-    account_recovery_key bigint NOT NULL,
-    account_recovery_hash bytea NOT NULL,
-    account_id uuid NOT NULL,
-    account_recovery_created_at timestamp with time zone DEFAULT now() NOT NULL,
-    account_recovery_used_at timestamp with time zone
-);
-
-
---
--- Name: account_recovery_recovery_key_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.account_recovery_recovery_key_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: account_recovery_recovery_key_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.account_recovery_recovery_key_seq OWNED BY public.account_recovery.account_recovery_key;
-
-
---
--- Name: account_session; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.account_session (
-    account_session_id uuid DEFAULT gen_random_uuid() NOT NULL,
-    account_id uuid NOT NULL,
-    account_session_user_agent character varying(500),
-    account_session_user_ip inet,
-    account_session_bearer_token_hash bytea NOT NULL,
-    account_session_created_at timestamp with time zone DEFAULT now() NOT NULL,
-    account_session_expires_at timestamp with time zone NOT NULL,
-    account_session_revoked_at timestamp with time zone
-);
-
-
---
 -- Name: announcement; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -206,7 +69,6 @@ CREATE TABLE public.announcement (
     announcement_content text NOT NULL,
     owner_key integer,
     announcement_can_notify_subscribers boolean DEFAULT true NOT NULL,
-    creator_account_id uuid,
     announcement_created_at timestamp with time zone DEFAULT now() NOT NULL,
     announcement_updated_at timestamp with time zone,
     announcement_publish_at timestamp with time zone NOT NULL,
@@ -372,7 +234,6 @@ CREATE TABLE public.outage (
     service_key integer,
     outage_root_cause text,
     outage_is_auto_created boolean DEFAULT false NOT NULL,
-    creator_account_id uuid,
     outage_created_at timestamp with time zone DEFAULT now() NOT NULL,
     outage_started_at timestamp with time zone DEFAULT now() NOT NULL,
     outage_resolved_at timestamp with time zone,
@@ -412,7 +273,6 @@ CREATE TABLE public.outage_update (
     outage_key integer NOT NULL,
     outage_update_status character varying(16) NOT NULL,
     outage_update_is_published boolean DEFAULT true NOT NULL,
-    creator_account_id uuid,
     outage_update_created_at timestamp with time zone DEFAULT now() NOT NULL,
     outage_update_created_by character varying(254),
     CONSTRAINT ck_outage_update_status CHECK (((outage_update_status)::text = ANY (ARRAY[('investigating'::character varying)::text, ('identified'::character varying)::text, ('monitoring'::character varying)::text, ('resolved'::character varying)::text])))
@@ -696,27 +556,6 @@ ALTER SEQUENCE public.subscriber_subscriber_key_seq OWNED BY public.subscriber.s
 
 
 --
--- Name: account_email_change account_email_change_key; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.account_email_change ALTER COLUMN account_email_change_key SET DEFAULT nextval('public.account_email_change_change_key_seq'::regclass);
-
-
---
--- Name: account_password_change account_password_change_key; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.account_password_change ALTER COLUMN account_password_change_key SET DEFAULT nextval('public.account_password_change_change_key_seq'::regclass);
-
-
---
--- Name: account_recovery account_recovery_key; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.account_recovery ALTER COLUMN account_recovery_key SET DEFAULT nextval('public.account_recovery_recovery_key_seq'::regclass);
-
-
---
 -- Name: announcement announcement_key; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -798,46 +637,6 @@ ALTER TABLE ONLY public.service ALTER COLUMN service_key SET DEFAULT nextval('pu
 --
 
 ALTER TABLE ONLY public.subscriber ALTER COLUMN subscriber_key SET DEFAULT nextval('public.subscriber_subscriber_key_seq'::regclass);
-
-
---
--- Name: account pk_account; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.account
-    ADD CONSTRAINT pk_account PRIMARY KEY (account_id);
-
-
---
--- Name: account_email_change pk_account_email_change; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.account_email_change
-    ADD CONSTRAINT pk_account_email_change PRIMARY KEY (account_email_change_key);
-
-
---
--- Name: account_password_change pk_account_password_change; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.account_password_change
-    ADD CONSTRAINT pk_account_password_change PRIMARY KEY (account_password_change_key);
-
-
---
--- Name: account_recovery pk_account_recovery; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.account_recovery
-    ADD CONSTRAINT pk_account_recovery PRIMARY KEY (account_recovery_key);
-
-
---
--- Name: account_session pk_account_session; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.account_session
-    ADD CONSTRAINT pk_account_session PRIMARY KEY (account_session_id);
 
 
 --
@@ -958,41 +757,6 @@ ALTER TABLE ONLY public.service_state
 
 ALTER TABLE ONLY public.subscriber
     ADD CONSTRAINT pk_subscriber PRIMARY KEY (subscriber_key);
-
-
---
--- Name: ix_account_email_change_account; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX ix_account_email_change_account ON public.account_email_change USING btree (account_id);
-
-
---
--- Name: ix_account_email_change_hash; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX ix_account_email_change_hash ON public.account_email_change USING btree (account_email_change_hash);
-
-
---
--- Name: ix_account_recovery_account; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX ix_account_recovery_account ON public.account_recovery USING btree (account_id);
-
-
---
--- Name: ix_account_session_account; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX ix_account_session_account ON public.account_session USING btree (account_id);
-
-
---
--- Name: ix_account_session_active; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX ix_account_session_active ON public.account_session USING btree (account_session_expires_at) WHERE (account_session_revoked_at IS NULL);
 
 
 --
@@ -1157,27 +921,6 @@ CREATE INDEX ix_subscriber_confirmed ON public.subscriber USING btree (owner_key
 
 
 --
--- Name: ux_account_email; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX ux_account_email ON public.account USING btree (lower((account_email)::text));
-
-
---
--- Name: ux_account_password_change_hash; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX ux_account_password_change_hash ON public.account_password_change USING btree (account_password_change_hash);
-
-
---
--- Name: ux_account_session_token; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX ux_account_session_token ON public.account_session USING btree (account_session_bearer_token_hash);
-
-
---
 -- Name: ux_app_handle; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1269,46 +1012,6 @@ CREATE UNIQUE INDEX ux_subscriber_unsub_tok ON public.subscriber USING btree (su
 
 
 --
--- Name: account_email_change fk_account_email_change_account; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.account_email_change
-    ADD CONSTRAINT fk_account_email_change_account FOREIGN KEY (account_id) REFERENCES public.account(account_id) ON DELETE CASCADE;
-
-
---
--- Name: account_password_change fk_account_password_change_account; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.account_password_change
-    ADD CONSTRAINT fk_account_password_change_account FOREIGN KEY (account_id) REFERENCES public.account(account_id) ON DELETE CASCADE;
-
-
---
--- Name: account_recovery fk_account_recovery_account; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.account_recovery
-    ADD CONSTRAINT fk_account_recovery_account FOREIGN KEY (account_id) REFERENCES public.account(account_id) ON DELETE CASCADE;
-
-
---
--- Name: account_session fk_account_session_account; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.account_session
-    ADD CONSTRAINT fk_account_session_account FOREIGN KEY (account_id) REFERENCES public.account(account_id) ON DELETE CASCADE;
-
-
---
--- Name: announcement fk_announcement_account; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.announcement
-    ADD CONSTRAINT fk_announcement_account FOREIGN KEY (creator_account_id) REFERENCES public.account(account_id) ON DELETE SET NULL;
-
-
---
 -- Name: announcement fk_announcement_owner; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1325,27 +1028,11 @@ ALTER TABLE ONLY public.app
 
 
 --
--- Name: outage fk_outage_account; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.outage
-    ADD CONSTRAINT fk_outage_account FOREIGN KEY (creator_account_id) REFERENCES public.account(account_id) ON DELETE SET NULL;
-
-
---
 -- Name: outage fk_outage_service; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.outage
     ADD CONSTRAINT fk_outage_service FOREIGN KEY (service_key) REFERENCES public.service(service_key) ON DELETE SET NULL;
-
-
---
--- Name: outage_update fk_outage_update_account; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.outage_update
-    ADD CONSTRAINT fk_outage_update_account FOREIGN KEY (creator_account_id) REFERENCES public.account(account_id) ON DELETE SET NULL;
 
 
 --
@@ -1432,5 +1119,5 @@ ALTER TABLE ONLY public.subscriber
 -- PostgreSQL database dump complete
 --
 
-\unrestrict zZ2pgcwpGHINo95b8aAah5s32tAbJ66lU4pZrRLWq2eNTSVXoJlZQtAHFdMfyPD
+\unrestrict 4tYYdDWpAxGp4TlNIPPW2lqg6rp9PdczZPtDSmmqT7NrwEYnBhLnKXPhlQf5iuc
 

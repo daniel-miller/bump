@@ -25,7 +25,7 @@
 [CmdletBinding()]
 param(
     [string] $BaseUrl = $env:BUMP_API_BASEURL,
-    [string] $KeyPath = 'C:\base\me\secrets\bump-read-engineering.key',
+    [string] $KeyPath = 'C:\base\me\secrets\bump-read-engineering-key.txt',
     [long] $Id,
     [string] $AppHandle,
     [string] $Environment,

@@ -9,7 +9,7 @@ using Polly.Retry;
 namespace Bump.Api.Mail;
 
 /// <summary>
-/// <c>Bump:Clip</c>. Clip issues Bump's key to its client <c>bump</c>, and grants that client
+/// <c>Bump:Clip</c>. Clip issues Bump's key to its app <c>bump</c>, and grants that app
 /// the sending domain. An empty <see cref="BaseUrl"/> switches email off, so a clone without
 /// Clip still runs.
 /// </summary>
@@ -18,7 +18,7 @@ public sealed class ClipOptions
     /// <summary>Clip's API address, such as https://clip.example.com/api.</summary>
     public string BaseUrl { get; set; } = "";
 
-    /// <summary>The key Clip issued to the client <c>bump</c>.</summary>
+    /// <summary>The key Clip issued to the app <c>bump</c>.</summary>
     public string ApiKey { get; set; } = "";
 
     /// <summary>The sending domain Clip granted Bump, such as mail.example.com.</summary>
@@ -60,11 +60,11 @@ public sealed class ClipOptions
 
 public sealed class ClipMailClient : IMailClient
 {
-    // Clip limits a dispatch's label to 200 characters.
+    // Clip limits a mailout's label to 200 characters.
     public const int MaxLabel = 200;
 
-    // Clip stores a dispatch under the id Bump gives it. The same id with the same content
-    // answers with the dispatch Clip already holds, so a request repeated after a server error
+    // Clip stores a mailout under the id Bump gives it. The same id with the same content
+    // answers with the mailout Clip already holds, so a request repeated after a server error
     // or a lost connection sends nothing twice. A 4xx answer means the request itself is wrong,
     // so it is not retried.
     private static readonly AsyncRetryPolicy<HttpResponseMessage> Retry =
@@ -102,7 +102,7 @@ public sealed class ClipMailClient : IMailClient
             return;
         }
 
-        var result = (await DispatchAsync(message.Tag, [message], ct)).SingleOrDefault();
+        var result = (await SubmitAsync(message.Tag, [message], ct)).SingleOrDefault();
         var status = result?.Status ?? "unknown";
         if (NotSent.Contains(status))
             throw new InvalidOperationException(
@@ -120,7 +120,7 @@ public sealed class ClipMailClient : IMailClient
         var tag = messages[0].Tag;
         if (messages.Any(m => m.Tag != tag))
             throw new ArgumentException(
-                "A dispatch carries one kind of email, and these messages have different tags.",
+                "A mailout carries one kind of email, and these messages have different tags.",
                 nameof(messages));
 
         if (!_options.IsConfigured)
@@ -130,14 +130,14 @@ public sealed class ClipMailClient : IMailClient
             return;
         }
 
-        // Every subscriber of one board gets the same subject, so it names the dispatch well.
-        var results = await DispatchAsync(messages[0].Subject, messages, ct);
+        // Every subscriber of one board gets the same subject, so it names the mailout well.
+        var results = await SubmitAsync(messages[0].Subject, messages, ct);
 
         var counts = string.Join(", ", results
             .GroupBy(r => r.Status ?? "unknown")
             .OrderBy(g => g.Key, StringComparer.Ordinal)
             .Select(g => $"{g.Count()} {g.Key}"));
-        _logger.LogInformation("{Tag} dispatch of {Count} emails handed to Clip: {Counts}",
+        _logger.LogInformation("{Tag} mailout of {Count} emails handed to Clip: {Counts}",
             tag, messages.Count, counts);
 
         var notSent = results.Where(r => NotSent.Contains(r.Status ?? "")).ToList();
@@ -152,16 +152,16 @@ public sealed class ClipMailClient : IMailClient
         }
     }
 
-    // Hands the messages to Clip as one sealed dispatch, which Clip sends while the request waits
+    // Hands the messages to Clip as one sealed mailout, which Clip sends while the request waits
     // when it has at most 100 recipients. The results come back in the order of the messages.
-    private async Task<IReadOnlyList<DeliveryResult>> DispatchAsync(
+    private async Task<IReadOnlyList<DeliveryResult>> SubmitAsync(
         string label, IReadOnlyList<MailMessage> messages, CancellationToken ct)
     {
         var from = new MailAddress(_options.From);
         var deliveryIds = messages.Select(_ => Guid.CreateVersion7()).ToList();
         var body = JsonSerializer.Serialize(new
         {
-            dispatchId = Guid.CreateVersion7(),
+            mailoutId = Guid.CreateVersion7(),
             label = label.Length > MaxLabel ? label[..(MaxLabel - 3)] + "..." : label,
             tag = messages[0].Tag,
             @sealed = true,
@@ -181,7 +181,7 @@ public sealed class ClipMailClient : IMailClient
             }),
         }, Json);
 
-        var endpoint = _options.BaseUrl.TrimEnd('/') + "/dispatches";
+        var endpoint = _options.BaseUrl.TrimEnd('/') + "/mailouts";
         using var resp = await Retry.ExecuteAsync(async token =>
         {
             var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
@@ -213,7 +213,7 @@ public sealed class ClipMailClient : IMailClient
             }
         }
 
-        // A dispatch over Clip's limit for sending at once comes back without results: the
+        // A mailout over Clip's limit for sending at once comes back without results: the
         // worker sends it, so each delivery is pending.
         return deliveryIds
             .Select(id => byId.TryGetValue(id, out var r) ? r : new DeliveryResult("pending"))
@@ -221,7 +221,7 @@ public sealed class ClipMailClient : IMailClient
     }
 
     // Clip explains a refusal as problem details. The title and detail say what was wrong, and a
-    // refused dispatch names each bad field under "errors", which is what tells an operator what
+    // refused mailout names each bad field under "errors", which is what tells an operator what
     // to fix.
     private static string Describe(HttpResponseMessage response, string body)
     {

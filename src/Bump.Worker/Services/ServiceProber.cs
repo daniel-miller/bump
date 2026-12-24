@@ -241,9 +241,9 @@ public sealed class ServiceProber : BackgroundService
             OutageResolved.Build(email, board, outage.OutageTitle, startedAt, resolved, downFor, unsubUrl), ct);
     }
 
-    // Emails the confirmed subscribers of every board that carries the service, as one dispatch
+    // Emails the confirmed subscribers of every board that carries the service, as one mailout
     // per board. build receives the address, the board name, and that subscriber's unsubscribe
-    // link. A board whose dispatch Clip refuses is logged, and the other boards still hear.
+    // link. A board whose mailout Clip refuses is logged, and the other boards still hear.
     private async Task NotifySubscribersAsync(
         int serviceId, Func<string, string, string, MailMessage> build, CancellationToken ct)
     {

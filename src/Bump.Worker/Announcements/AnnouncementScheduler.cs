@@ -105,7 +105,7 @@ public sealed class AnnouncementScheduler : BackgroundService
         await tx.CommitAsync(ct);
 
         // Send emails outside the transaction. Each board's subscribers get the announcement as
-        // one dispatch, each with their own unsubscribe link. A board whose dispatch Clip refuses
+        // one mailout, each with their own unsubscribe link. A board whose mailout Clip refuses
         // is logged, and the other boards still hear of the announcement.
         foreach (var a in list)
         {

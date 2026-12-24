@@ -7,15 +7,15 @@ namespace Bump.Api.Mail;
 public interface IMailClient
 {
     /// <summary>
-    /// Sends one email to one person as a dispatch of one. Clip answers while the request
-    /// waits, so this throws when Clip refuses the dispatch or cannot send the email, and the
+    /// Sends one email to one person as a mailout of one. Clip answers while the request
+    /// waits, so this throws when Clip refuses the mailout or cannot send the email, and the
     /// caller can tell the person it did not go.
     /// </summary>
     Task SendAsync(MailMessage message, CancellationToken ct = default);
 
     /// <summary>
-    /// Sends emails of one kind as one dispatch, each to its own person with its own wording.
-    /// This throws when Clip refuses the dispatch. A single delivery that fails is logged
+    /// Sends emails of one kind as one mailout, each to its own person with its own wording.
+    /// This throws when Clip refuses the mailout. A single delivery that fails is logged
     /// instead, because everyone else's email still went.
     /// </summary>
     Task SendAllAsync(IReadOnlyList<MailMessage> messages, CancellationToken ct = default);
@@ -23,7 +23,7 @@ public interface IMailClient
 
 /// <summary>
 /// One email to one person. The tag names the kind of email, such as <c>SubscriberConfirm</c>, and
-/// Clip shows it beside the dispatch.
+/// Clip shows it beside the mailout.
 /// </summary>
 public sealed class MailMessage
 {

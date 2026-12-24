@@ -21,18 +21,18 @@ public class ClipMailTests
     };
 
     [Fact]
-    public async Task An_email_goes_to_Clip_as_a_sealed_dispatch_of_one()
+    public async Task An_email_goes_to_Clip_as_a_sealed_mailout_of_one()
     {
         var clip = new FakeClip("queued");
         await Client(clip).SendAsync(SubscriberConfirm.Build(
             "ana@example.org", "Acme", "https://bump.example/confirm?t=1", "https://bump.example/unsubscribe?t=1"));
 
         var request = Assert.Single(clip.Requests);
-        Assert.Equal("https://clip.example/api/dispatches", request.Uri);
+        Assert.Equal("https://clip.example/api/mailouts", request.Uri);
         Assert.Equal("Bearer clip_live_key", request.Authorization);
 
         var body = request.Body;
-        Assert.True(Guid.TryParse((string?)body["dispatchId"], out _));
+        Assert.True(Guid.TryParse((string?)body["mailoutId"], out _));
         Assert.Equal("SubscriberConfirm", (string?)body["label"]);
         Assert.Equal("SubscriberConfirm", (string?)body["tag"]);
         Assert.True((bool?)body["sealed"]);
@@ -85,7 +85,7 @@ public class ClipMailTests
     }
 
     [Fact]
-    public async Task A_boards_subscribers_get_one_dispatch_each_with_their_own_link()
+    public async Task A_boards_subscribers_get_one_mailout_each_with_their_own_link()
     {
         var clip = new FakeClip("queued");
         var messages = new[] { "ana", "ben", "cy" }
@@ -109,7 +109,7 @@ public class ClipMailTests
 
     // The other subscribers' email went, so one failed delivery is logged rather than thrown.
     [Fact]
-    public async Task A_failed_delivery_in_a_boards_dispatch_does_not_throw()
+    public async Task A_failed_delivery_in_a_boards_mailout_does_not_throw()
     {
         var clip = new FakeClip("queued", "failed");
         var messages = new[] { "ana", "ben" }
@@ -123,7 +123,7 @@ public class ClipMailTests
     }
 
     [Fact]
-    public async Task A_dispatch_carries_one_kind_of_email()
+    public async Task A_mailout_carries_one_kind_of_email()
     {
         var clip = new FakeClip("queued");
         var mixed = new[]
@@ -137,7 +137,7 @@ public class ClipMailTests
     }
 
     [Fact]
-    public async Task No_subscribers_means_no_dispatch()
+    public async Task No_subscribers_means_no_mailout()
     {
         var clip = new FakeClip("queued");
         await Client(clip).SendAllAsync([]);
@@ -157,16 +157,16 @@ public class ClipMailTests
         Assert.Empty(clip.Requests);
     }
 
-    // Clip answers a repeat of the same dispatch with the one it already holds, so a retry
+    // Clip answers a repeat of the same mailout with the one it already holds, so a retry
     // after a server error cannot send an email twice.
     [Fact]
-    public async Task A_server_error_is_retried_as_the_same_dispatch()
+    public async Task A_server_error_is_retried_as_the_same_mailout()
     {
         var clip = new FakeClip("queued") { FailFirst = HttpStatusCode.ServiceUnavailable };
         await Client(clip).SendAsync(AnnouncementPublished.Build("ana@example.org", "Acme", "t", "c", "u"));
 
         Assert.Equal(2, clip.Requests.Count);
-        Assert.Equal((string?)clip.Requests[0].Body["dispatchId"], (string?)clip.Requests[1].Body["dispatchId"]);
+        Assert.Equal((string?)clip.Requests[0].Body["mailoutId"], (string?)clip.Requests[1].Body["mailoutId"]);
         Assert.Equal(
             (string?)clip.Requests[0].Body["recipients"]![0]!["deliveryId"],
             (string?)clip.Requests[1].Body["recipients"]![0]!["deliveryId"]);
@@ -233,7 +233,7 @@ public class ClipMailTests
 
     private sealed record Recorded(string Uri, string? Authorization, JsonNode Body);
 
-    // Answers each dispatch the way Clip does for a small sealed one: a result per recipient,
+    // Answers each mailout the way Clip does for a small sealed one: a result per recipient,
     // under the delivery id the request gave it. Statuses are handed out in recipient order.
     private sealed class FakeClip : HttpMessageHandler
     {
@@ -275,7 +275,7 @@ public class ClipMailTests
                 deliveryId = (string?)r!["deliveryId"],
                 status = _statuses[Math.Min(i, _statuses.Length - 1)],
             });
-            var answer = JsonSerializer.Serialize(new { dispatchId = (string?)body["dispatchId"], results });
+            var answer = JsonSerializer.Serialize(new { mailoutId = (string?)body["mailoutId"], results });
             return new HttpResponseMessage(_status)
             {
                 Content = new StringContent(answer, Encoding.UTF8, "application/json"),
